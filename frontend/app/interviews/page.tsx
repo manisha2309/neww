@@ -58,32 +58,17 @@ export default function InterviewsPage() {
     location: "",
   });
 
-  // useEffect(() => {
-  //   const savedInterviews = localStorage.getItem("interviews");
-  //   if (savedInterviews) {
-  //     setInterviews(JSON.parse(savedInterviews));
-  //   }
-  // }, []);
+  
+  
+  
+  
+  
+  
   useEffect(() => {
   (async () => {
     try {
       const apiInterviews = await api.interviews.getAll();
-      // const formatted = apiInterviews.map((interview: any) => ({
-      //   id: interview.id,
-      //   candidateName: interview.application?.applicant?.name || '',
-      //   position: interview.application?.job?.title || '',
-      //   interviewType: 'Technical Round',
-      //   date: interview.scheduledAt ? new Date(interview.scheduledAt).toISOString().split('T')[0] : '',
-      //   time: interview.scheduledAt ? new Date(interview.scheduledAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '',
-      //   duration: '60',
-      //   // interviewer: interview.interviewer?.name || '',
-      //   interviewer: interview.interviewer?.name || interview.suggestedQuestions?.interviewer || '',
-      //   location: interview.meetingLink || 'Virtual',
-      //   status: interview.status === 'SCHEDULED' ? 'Scheduled' :
-      //           interview.status === 'COMPLETED' ? 'Completed' :
-      //           interview.status === 'CANCELLED' ? 'Cancelled' : 'Scheduled',
-      //   applicationId: interview.applicationId,
-      // }));
+
       const formatted = apiInterviews.map((interview: any) => ({
   id: interview.id,
   candidateName: interview.application?.applicant?.name || '',
@@ -108,42 +93,6 @@ export default function InterviewsPage() {
   })();
 }, []);
 
-  // const handleScheduleInterview = () => {
-  //   if (!formData.candidate || !formData.position || !formData.date || !formData.time) {
-  //     alert("Please fill in all required fields");
-  //     return;
-  //   }
-
-  //   const newInterview = {
-  //     id: Date.now(),
-  //     candidateName: formData.candidate,
-  //     position: formData.position,
-  //     interviewType: formData.interviewType,
-  //     date: formData.date,
-  //     time: formData.time,
-  //     duration: formData.duration,
-  //     interviewer: formData.interviewer,
-  //     location: formData.location || "Virtual",
-  //     status: "Scheduled",
-  //   };
-
-  //   const updatedInterviews = [...interviews, newInterview];
-  //   setInterviews(updatedInterviews);
-  //   localStorage.setItem("interviews", JSON.stringify(updatedInterviews));
-  //   setIsScheduleDialogOpen(false);
-
-  //   // Reset form
-  //   setFormData({
-  //     candidate: "",
-  //     position: "",
-  //     interviewType: "Technical Round",
-  //     date: "",
-  //     time: "",
-  //     duration: "60",
-  //     interviewer: "",
-  //     location: "",
-  //   });
-  // };
 const handleScheduleInterview = async () => {
     if (!formData.candidate || !formData.position || !formData.date || !formData.time) {
       alert("Please fill in all required fields");
@@ -151,7 +100,7 @@ const handleScheduleInterview = async () => {
     }
 
     try {
-      // Find application ID from candidates
+      
       const applications = await api.applications.getAll();
       const matchingApp = applications.find((app: any) =>
         app.applicant?.name?.toLowerCase() === formData.candidate.toLowerCase()
@@ -164,13 +113,6 @@ const handleScheduleInterview = async () => {
 
       const scheduledAt = new Date(`${formData.date}T${formData.time}`).toISOString();
 
-      // await api.interviews.create({
-      //   applicationId: matchingApp.id,
-      //   scheduledAt,
-      //   meetingLink: formData.location || 'Virtual',
-      //   interviewerId: matchingApp.id, // placeholder
-      //   status: 'SCHEDULED',
-      // });
       await api.interviews.create({
   applicationId: matchingApp.id,
   scheduledAt,
@@ -180,7 +122,7 @@ const handleScheduleInterview = async () => {
   suggestedQuestions: { interviewer: formData.interviewer },
 });
 
-      // Reload interviews
+      
       const apiInterviews = await api.interviews.getAll();
       const formatted = apiInterviews.map((interview: any) => ({
         id: interview.id,
@@ -216,13 +158,7 @@ const handleScheduleInterview = async () => {
       alert("Failed to schedule interview. Please try again.");
     }
   };
-  // const handleDeleteInterview = (id: number) => {
-  //   if (confirm("Are you sure you want to delete this interview?")) {
-  //     const updatedInterviews = interviews.filter(interview => interview.id !== id);
-  //     setInterviews(updatedInterviews);
-  //     localStorage.setItem("interviews", JSON.stringify(updatedInterviews));
-  //   }
-  // };
+  
   const handleDeleteInterview = async (id: any) => {
     if (confirm("Are you sure you want to delete this interview?")) {
       try {
@@ -235,13 +171,7 @@ const handleScheduleInterview = async () => {
     }
   };
 
-  // const handleMarkComplete = (id: number) => {
-  //   const updatedInterviews = interviews.map(interview => 
-  //     interview.id === id ? { ...interview, status: "Completed" } : interview
-  //   );
-  //   setInterviews(updatedInterviews);
-  //   localStorage.setItem("interviews", JSON.stringify(updatedInterviews));
-  // };
+  
   const handleMarkComplete = async (id: any) => {
     try {
       await api.interviews.update(id, { status: 'COMPLETED' });

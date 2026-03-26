@@ -98,42 +98,13 @@ export default function ProfilePage() {
     resumeData: null as any,
   });
 
-  // const [resumeFile, setResumeFile] = useState<File | null>(null);
-  // const [profilePictureFile, setProfilePictureFile] = useState<File | null>(null);
+ 
   const [resumeFile, setResumeFile] = useState<File | null>(null);
 const [profilePictureFile, setProfilePictureFile] = useState<File | null>(null);
 const [newSkill, setNewSkill] = useState("");
 const [showSkillInput, setShowSkillInput] = useState(false);
 
-  // useEffect(() => {
-  //   // Load profile from localStorage
-  //   const savedProfile = localStorage.getItem("userProfile");
-  //   if (savedProfile) {
-  //     setProfile(JSON.parse(savedProfile));
-  //   }
-  // }, []);
-  // useEffect(() => {
-  //   // Load profile from localStorage first
-  //   const savedProfile = localStorage.getItem("userProfile");
-  //   if (savedProfile) {
-  //     setProfile(JSON.parse(savedProfile));
-  //     return;
-  //   }
-    
-  //   // If no saved profile, auto-fill from registration data
-  //   const registeredName = localStorage.getItem("registeredName");
-  //   const registeredEmail = localStorage.getItem("registeredEmail");
-  //   const registeredPhone = localStorage.getItem("registeredPhone");
-    
-  //   if (registeredName || registeredEmail) {
-  //     setProfile(prev => ({
-  //       ...prev,
-  //       fullName: registeredName || "",
-  //       email: registeredEmail || "",
-  //       phone: registeredPhone || "",
-  //     }));
-  //   }
-  // }, []);
+
   useEffect(() => {
     const loggedInEmail = localStorage.getItem("registeredEmail");
     
@@ -141,10 +112,7 @@ const [showSkillInput, setShowSkillInput] = useState(false);
     const profileKey = loggedInEmail ? `userProfile_${loggedInEmail}` : "userProfile";
     const savedProfile = localStorage.getItem(profileKey);
     
-    // if (savedProfile) {
-    //   setProfile(JSON.parse(savedProfile));
-    //   return;
-    // }
+ 
     if (savedProfile) {
       const parsed = JSON.parse(savedProfile);
       setProfile({
@@ -265,22 +233,7 @@ const [showSkillInput, setShowSkillInput] = useState(false);
       }
     }
 
-    // Handle profile picture upload
-    // if (profilePictureFile) {
-    //   try {
-    //     const base64Picture = await new Promise<string>((resolve, reject) => {
-    //       const reader = new FileReader();
-    //       reader.onload = () => resolve(reader.result as string);
-    //       reader.onerror = reject;
-    //       reader.readAsDataURL(profilePictureFile);
-    //     });
 
-    //     updatedProfile.profilePicture = base64Picture;
-    //   } catch (error) {
-    //     alert("Error uploading profile picture. Please try again.");
-    //     return;
-    //   }
-    // }
     if (profilePictureFile) {
       try {
         const token = localStorage.getItem("token");
@@ -313,14 +266,7 @@ const [showSkillInput, setShowSkillInput] = useState(false);
       }
     }
 
-    // Save to localStorage
-    // localStorage.setItem("userProfile", JSON.stringify(updatedProfile));
-//     const emailKey = updatedProfile.email || localStorage.getItem("registeredEmail") || "default";
-// localStorage.setItem(`userProfile_${emailKey}`, JSON.stringify(updatedProfile));
-// localStorage.setItem("userProfile", JSON.stringify(updatedProfile)); // keep for backwards compat
-//     setProfile(updatedProfile);
-//     setResumeFile(null);
-//     setProfilePictureFile(null);
+
     const emailKey = updatedProfile.email || localStorage.getItem("registeredEmail") || "default";
 localStorage.setItem(`userProfile_${emailKey}`, JSON.stringify(updatedProfile));
 localStorage.setItem("userProfile", JSON.stringify(updatedProfile));
@@ -338,11 +284,7 @@ if (token && token !== "admin-token-bypass") {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      // body: JSON.stringify({
-      //   fullName: updatedProfile.fullName,
-      //   phone: updatedProfile.phone || null,
-      //   linkedinUrl: updatedProfile.linkedinUrl || null,
-      // }),
+
       body: JSON.stringify({
         fullName: updatedProfile.fullName,
         phone: updatedProfile.phone || null,
@@ -414,23 +356,7 @@ setProfilePictureFile(null);
     }
   };
 
-  // const addSkill = () => {
-  //   const skill = prompt("Enter a skill:");
-  //   if (skill && skill.trim()) {
-  //     setProfile({ ...profile, skills: [...profile.skills, skill.trim()] });
-  //   }
-  // };
-  // const addSkill = () => {
-  //   const skill = prompt("Enter a skill:");
-  //   if (skill && skill.trim()) {
-  //     const trimmed = skill.trim();
-  //     if (profile.skills.map(s => s.toLowerCase()).includes(trimmed.toLowerCase())) {
-  //       alert(`"${trimmed}" is already added!`);
-  //       return;
-  //     }
-  //     setProfile({ ...profile, skills: [...profile.skills, trimmed] });
-  //   }
-  // };
+
 const addSkill = () => {
     if (newSkill.trim()) {
       const trimmed = newSkill.trim();
@@ -620,14 +546,7 @@ const addSkill = () => {
                   placeholder="e.g., +1 (555) 123-4567"
                 />
               </div>
-              {/* <div>
-                <Label>Location</Label>
-                <Input
-                  value={profile.location}
-                  onChange={(e) => setProfile({ ...profile, location: e.target.value })}
-                  placeholder="e.g., New York, NY"
-                />
-              </div> */}
+  
               <div>
                 <Label>Location</Label>
                 <Input
@@ -693,20 +612,7 @@ const addSkill = () => {
             </div>
             <div>
               <Label className="mb-2 block">Skills</Label>
-              {/* <div className="flex flex-wrap gap-2">
-               
-                  {profile.skills.map((skill, index) => (
-  <Badge key={`${skill}-${index}`} variant="secondary"
-                  className="flex items-center gap-1">
-                    {skill}
-                    <X 
-                      className="h-3 w-3 cursor-pointer hover:text-red-600" 
-                      onClick={() => removeSkill(skill)}
-                    />
-                  </Badge>
-                ))}
-                <Button variant="outline" size="sm" onClick={addSkill}>+ Add Skill</Button>
-              </div> */}
+ 
               <div className="flex flex-wrap gap-2 items-center">
                 {profile.skills.map((skill, index) => (
                   <Badge key={`${skill}-${index}`} variant="secondary" className="flex items-center gap-1">

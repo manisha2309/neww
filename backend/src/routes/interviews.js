@@ -4,7 +4,7 @@ const { authenticate, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-// GET /api/interviews
+
 router.get('/', authenticate, async (req, res) => {
   try {
     let whereClause = {};
@@ -34,7 +34,7 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/interviews/:id
+
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const interview = await prisma.interview.findUnique({
@@ -60,13 +60,13 @@ router.get('/:id', authenticate, async (req, res) => {
   }
 });
 
-// POST /api/interviews
+
 router.post('/', authenticate, async (req, res) => {
   try {
-    // const {
-    //   applicationId, scheduledAt, meetingLink,
-    //   interviewerId, status, durationMinutes, interviewType,
-    // } = req.body;
+    
+    
+    
+    
     const {
   applicationId, scheduledAt, meetingLink,
   interviewerId, status, durationMinutes, interviewType, suggestedQuestions,
@@ -91,7 +91,7 @@ router.post('/', authenticate, async (req, res) => {
         status: status || 'SCHEDULED',
         durationMinutes: durationMinutes || 60,
         interviewType: interviewType || 'TECHNICAL',
-        // suggestedQuestions: suggestedQuestions || null, 
+        
         feedback: suggestedQuestions?.interviewer ? `Interviewer: ${suggestedQuestions.interviewer}` : null,
       },
       include: {
@@ -104,7 +104,7 @@ router.post('/', authenticate, async (req, res) => {
       },
     });
 
-    // Add interviewer as participant
+    
     const resolvedInterviewerId = interviewerId || req.user.id;
     const interviewerExists = await prisma.user.findUnique({
       where: { id: resolvedInterviewerId },
@@ -120,7 +120,7 @@ router.post('/', authenticate, async (req, res) => {
       }).catch(() => {});
     }
 
-    // Update application status
+    
     await prisma.application.update({
       where: { id: applicationId },
       data: { status: 'INTERVIEW_SCHEDULED' },
@@ -145,7 +145,7 @@ router.post('/', authenticate, async (req, res) => {
   }
 });
 
-// PATCH /api/interviews/:id
+
 router.patch('/:id', authenticate, async (req, res) => {
   try {
     const interview = await prisma.interview.findUnique({
@@ -187,7 +187,7 @@ router.patch('/:id', authenticate, async (req, res) => {
   }
 });
 
-// DELETE /api/interviews/:id
+
 router.delete('/:id', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, res) => {
   try {
     const interview = await prisma.interview.findUnique({
@@ -222,9 +222,6 @@ function formatInterview(interview) {
     meetingLink: interview.meetingLink || null,
     interviewerId: primaryInterviewer?.id || null,
     status: interview.status,
-    // suggestedQuestions: null,
-    // suggestedQuestions: interview.suggestedQuestions || null,
-   // suggestedQuestions: interview.feedback ? { interviewer: interview.feedback.replace('Interviewer: ', '') } : null,
    suggestedQuestions: interview.feedback ? { interviewer: interview.feedback.replace('Interviewer: ', '') } : null,
    transcriptUrl: null,
     createdAt: interview.createdAt,

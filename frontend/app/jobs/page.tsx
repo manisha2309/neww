@@ -17,7 +17,38 @@ import {
 import { Label } from "@/components/ui/label";
 import { RecruitmentCriteriaEditor, defaultCriteria, RecruitmentCriteria } from "@/components/RecruitmentCriteria";
 
+function ViewJobQuestions({ jobId }: { jobId: string }) {
+  const [questions, setQuestions] = useState<any[]>([]);
 
+  useEffect(() => {
+    if (!jobId) return;
+    fetch(`http://localhost:3001/api/jobs/${jobId}/questions`)
+      .then(r => r.json())
+      .then(setQuestions)
+      .catch(() => setQuestions([]));
+  }, [jobId]);
+
+  if (questions.length === 0) return null;
+
+  return (
+    <div className="mt-2">
+      <Label className="text-gray-700 font-semibold">Application Questions</Label>
+      <div className="mt-2 space-y-2">
+        {questions.map((q: any, i: number) => (
+          <div key={i} className="p-3 bg-gray-50 border rounded-lg">
+            <p className="text-sm text-gray-900 font-medium">{i + 1}. {q.question}</p>
+            <div className="flex gap-2 mt-1">
+              <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded">
+                {q.questionType === 'YES_NO' ? 'Yes/No' : 'Text Answer'}
+              </span>
+              {q.isRequired && <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded">Required</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function JobOpeningsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -53,40 +84,17 @@ export default function JobOpeningsPage() {
 const [deleteJobId, setDeleteJobId] = useState<string | null>(null);
 const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  // // Load jobs from localStorage on mount
-  // useEffect(() => {
-  //   const savedJobs = localStorage.getItem("jobOpenings");
-  //   const savedApplications = localStorage.getItem("applications");
-    
-  //   if (savedJobs) {
-  //     const jobsList = JSON.parse(savedJobs);
-      
-  //     // Calculate actual applicant count from applications and backfill isActive field
-  //     if (savedApplications) {
-  //       const applications = JSON.parse(savedApplications);
-  //       const updatedJobs = jobsList.map((job: any) => {
-  //         const applicantCount = applications.filter((app: any) => app.jobId === job.id).length;
-  //         return { 
-  //           ...job, 
-  //           applicants: applicantCount,
-  //           isActive: job.isActive !== undefined ? job.isActive : true, // Backfill for old jobs
-  //           originalStatus: job.originalStatus || job.status,
-  //         };
-  //       });
-  //       setJobs(updatedJobs);
-  //       // Update localStorage with correct counts and backfilled fields
-  //       localStorage.setItem("jobOpenings", JSON.stringify(updatedJobs));
-  //     } else {
-  //       const updatedJobs = jobsList.map((job: any) => ({
-  //         ...job,
-  //         isActive: job.isActive !== undefined ? job.isActive : true,
-  //         originalStatus: job.originalStatus || job.status,
-  //       }));
-  //       setJobs(updatedJobs);
-  //       localStorage.setItem("jobOpenings", JSON.stringify(updatedJobs));
-  //     }
-  //   }
-  // }, []);
+const [isQuestionsDialogOpen, setIsQuestionsDialogOpen] = useState(false);
+const [pendingJobId, setPendingJobId] = useState<string | null>(null);
+const [aiGeneratedQuestions, setAiGeneratedQuestions] = useState<any[]>([]);
+const [selectedQuestions, setSelectedQuestions] = useState<Set<number>>(new Set());
+const [customQuestions, setCustomQuestions] = useState<any[]>([]);
+const [newlyGeneratedQuestions, setNewlyGeneratedQuestions] = useState<any[]>([]);
+const [selectedNewQuestions, setSelectedNewQuestions] = useState<Set<number>>(new Set());
+const [editJobQuestions, setEditJobQuestions] = useState<any[]>([]);
+const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+const [isEditQuestionsDialogOpen, setIsEditQuestionsDialogOpen] = useState(false);
+
   useEffect(() => {
     const loadJobs = async () => {
       try {
@@ -123,9 +131,18 @@ const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
   
 const handleCreateJob = async () => {
+
     if (!formData.postingTitle || !formData.departmentName) {
       alert("Please fill in required fields (Posting Title and Department Name)");
       return;
+    }
+
+    if (formData.targetDate) {
+      const today = new Date().toISOString().split("T")[0];
+      if (formData.targetDate < today) {
+        alert("Target date must be a future date");
+        return;
+      }
     }
 
     try {
@@ -192,27 +209,29 @@ const handleCreateJob = async () => {
         postalCode: "",
         jobDescription: "",
       });
-      // Save questions if any
-if ((formData as any).questions?.length > 0) {
-  try {
-    const token = localStorage.getItem("token");
-    await fetch(`http://localhost:3001/api/jobs/${created.id}/questions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ questions: (formData as any).questions }),
-    });
-  } catch (err) {
-    console.error('Failed to save questions:', err);
-  }
-}
-      setRecruitmentCriteria(defaultCriteria);
 
-    } catch (err) {
+      try {
+        const token = localStorage.getItem("token");
+        const qRes = await fetch(`http://localhost:3001/api/jobs/${created.id}/questions`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (qRes.ok) {
+          const questions = await qRes.json();
+          if (questions.length > 0) {
+            setAiGeneratedQuestions(questions);
+            setSelectedQuestions(new Set(questions.map((_: any, i: number) => i)));
+            setPendingJobId(created.id);
+            setIsQuestionsDialogOpen(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch AI questions:', err);
+      }
+      setRecruitmentCriteria(defaultCriteria);
+    
+    } catch (err: any) {
       console.error('Failed to save job:', err);
-      alert('Failed to save job. Please try again.');
+      alert(err.message || 'Failed to save job. Please try again.');
     }
   };
   //
@@ -257,21 +276,7 @@ const handleDeleteJob = async () => {
       alert('Failed to delete job. Please try again.');
     }
   };
-  // const handleTogglePauseJob = (id: number) => {
-  //   const updatedJobs = jobs.map(job => {
-  //     if (job.id === id) {
-  //       const newIsActive = !job.isActive;
-  //       return { 
-  //         ...job, 
-  //         isActive: newIsActive,
-  //         status: newIsActive ? job.originalStatus || 'In-progress' : 'Paused'
-  //       };
-  //     }
-  //     return job;
-  //   });
-  //   setJobs(updatedJobs);
-  //   localStorage.setItem("jobOpenings", JSON.stringify(updatedJobs));
-  // };
+
   const handleTogglePauseJob = async (id: any) => {
     const job = jobs.find(j => j.id === id);
     if (!job) return;
@@ -294,30 +299,78 @@ const handleDeleteJob = async () => {
     setIsViewDialogOpen(true);
   };
 
-  const handleEditJob = (job: any) => {
+const handleEditJob = async (job: any) => {
     setEditFormData(job);
     setSelectedJob(job);
-    // Load recruitment criteria or use default
     setRecruitmentCriteria(job.scoringCriteria || defaultCriteria);
+
+    // Load existing questions for this job
+    try {
+      const token = localStorage.getItem("token");
+      const qRes = await fetch(`http://localhost:3001/api/jobs/${job.id}/questions`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (qRes.ok) {
+        const questions = await qRes.json();
+        setEditJobQuestions(questions);
+      } else {
+        setEditJobQuestions([]);
+      }
+    } catch (err) {
+      setEditJobQuestions([]);
+    }
+
+    setNewlyGeneratedQuestions([]);
+    setSelectedNewQuestions(new Set());
     setIsEditDialogOpen(true);
   };
 
-  const handleUpdateJob = () => {
+const handleUpdateJob = async () => {
     if (!editFormData.postingTitle || !editFormData.departmentName) {
       alert("Please fill in required fields (Posting Title and Department Name)");
       return;
     }
 
-    const updatedJob = {
-      ...editFormData,
-      location: editFormData.remoteJob ? "Remote" : `${editFormData.city}, ${editFormData.province}`,
-      scoringCriteria: recruitmentCriteria, // Save updated recruitment criteria
-    };
+    try {
+      const token = localStorage.getItem("token");
 
-    const updatedJobs = jobs.map(job => job.id === updatedJob.id ? updatedJob : job);
-    setJobs(updatedJobs);
-    localStorage.setItem("jobOpenings", JSON.stringify(updatedJobs));
-    setIsEditDialogOpen(false);
+      // Save job details to backend
+      await api.jobs.update(editFormData.id, {
+        title: editFormData.postingTitle,
+        department: editFormData.departmentName,
+        location: editFormData.remoteJob ? "Remote" : `${editFormData.city || ''}, ${editFormData.province || ''}`,
+        type: editFormData.jobType === 'Full time' ? 'FULL_TIME' : (editFormData.jobType || 'FULL_TIME').toUpperCase(),
+        shortDescription: editFormData.jobDescription || editFormData.postingTitle,
+        fullDescription: editFormData.jobDescription || editFormData.postingTitle,
+        ctcRange: editFormData.salary !== 'None' ? editFormData.salary : null,
+        industry: editFormData.industry,
+        scoringCriteria: recruitmentCriteria,
+      } as any);
+
+      // Save questions — combine kept existing + selected new AI questions
+      const selectedNewList = newlyGeneratedQuestions.filter((_, i) => selectedNewQuestions.has(i));
+      const allQuestions = [...editJobQuestions, ...selectedNewList];
+
+      if (allQuestions.length > 0) {
+        await fetch(`http://localhost:3001/api/jobs/${editFormData.id}/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ questions: allQuestions }),
+        });
+      }
+
+      const updatedJobs = jobs.map(job =>
+        job.id === editFormData.id ? { ...job, ...editFormData, scoringCriteria: recruitmentCriteria } : job
+      );
+      setJobs(updatedJobs);
+      setIsEditDialogOpen(false);
+      setNewlyGeneratedQuestions([]);
+      setSelectedNewQuestions(new Set());
+      alert("Job updated successfully!");
+    } catch (err: any) {
+      console.error('Failed to update job:', err);
+      alert(err.message || 'Failed to update job. Please try again.');
+    }
   };
 
   const filteredJobs = jobs.filter(job => {
@@ -424,12 +477,19 @@ const handleDeleteJob = async () => {
                         <Label htmlFor="targetDate">
                           Target Date <span className="text-red-500">*</span>
                         </Label>
-                        <Input
+                        {/* <Input
                           id="targetDate"
                           type="date"
                           value={formData.targetDate}
                           onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
-                        />
+                        /> */}
+                        <Input
+  id="targetDate"
+  type="date"
+  value={formData.targetDate}
+  min={new Date().toISOString().split("T")[0]}
+  onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
+/>
                       </div>
                       <div>
                         <Label htmlFor="dateOpened">Date Opened</Label>
@@ -514,7 +574,7 @@ const handleDeleteJob = async () => {
                           <option value="$160k+">$160k+</option>
                         </select>
                       </div>
-                      <div>
+                      {/* <div>
                         <Label htmlFor="requiredSkills">Required Skills</Label>
                         <Input
                           id="requiredSkills"
@@ -522,7 +582,7 @@ const handleDeleteJob = async () => {
                           onChange={(e) => setFormData({ ...formData, requiredSkills: e.target.value })}
                           placeholder="Search and add skills"
                         />
-                      </div>
+                      </div> */}
                     </div>
                   </div>
 
@@ -599,84 +659,11 @@ const handleDeleteJob = async () => {
                         placeholder="Enter job description, responsibilities, and requirements..."
                       />
                       <div className="text-xs text-gray-500 mt-1">32,000 characters</div>
-                      {/* Job Questions Section */}
-<div className="mt-6">
-  <h3 className="font-semibold text-lg mb-4 text-gray-900">Application Questions</h3>
-  <p className="text-sm text-gray-500 mb-4">Add questions candidates must answer when applying to this job.</p>
-  
-  {(formData as any).questions?.map((q: any, index: number) => (
-    <div key={index} className="border rounded-lg p-4 mb-3 bg-gray-50">
-      <div className="flex justify-between items-start gap-3">
-        <div className="flex-1 space-y-2">
-          <Input
-            value={q.question}
-            onChange={(e) => {
-              const updated = [...((formData as any).questions || [])];
-              updated[index] = { ...updated[index], question: e.target.value };
-              setFormData({ ...formData, questions: updated } as any);
-            }}
-            placeholder="Enter your question..."
-            className="bg-white"
-          />
-          <div className="flex items-center gap-4">
-            <select
-              value={q.questionType}
-              onChange={(e) => {
-                const updated = [...((formData as any).questions || [])];
-                updated[index] = { ...updated[index], questionType: e.target.value };
-                setFormData({ ...formData, questions: updated } as any);
-              }}
-              className="h-9 px-3 border rounded-md bg-white text-sm text-gray-900"
-            >
-              <option value="TEXT">Text Answer</option>
-              <option value="YES_NO">Yes / No</option>
-              <option value="MULTIPLE_CHOICE">Multiple Choice</option>
-            </select>
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={q.isRequired}
-                onChange={(e) => {
-                  const updated = [...((formData as any).questions || [])];
-                  updated[index] = { ...updated[index], isRequired: e.target.checked };
-                  setFormData({ ...formData, questions: updated } as any);
-                }}
-              />
-              Required
-            </label>
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            const updated = ((formData as any).questions || []).filter((_: any, i: number) => i !== index);
-            setFormData({ ...formData, questions: updated } as any);
-          }}
-          className="text-red-500 hover:text-red-700"
-        >
-          Remove
-        </Button>
-      </div>
-    </div>
-  ))}
-  
-  <Button
-    type="button"
-    variant="outline"
-    onClick={() => {
-      const current = (formData as any).questions || [];
-      setFormData({
-        ...formData,
-        questions: [...current, { question: '', questionType: 'TEXT', isRequired: false }]
-      } as any);
-    }}
-    className="w-full border-dashed"
-  >
-    + Add Question
-  </Button>
-</div>
+
+
+                    
+
+
                     </div>
                   </div>
 
@@ -908,6 +895,12 @@ const handleDeleteJob = async () => {
                   <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap">{selectedJob.jobDescription}</p>
                 </div>
               )}
+
+              {/* Questions in View Dialog */}
+              {selectedJob && (
+                <ViewJobQuestions jobId={selectedJob.id} />
+              )}
+
               {selectedJob.scoringCriteria && (
                 <div className="mt-6">
                   <Label className="text-gray-700 text-lg font-semibold">Recruitment Scoring Criteria</Label>
@@ -1244,7 +1237,111 @@ const handleDeleteJob = async () => {
                 placeholder="Enter detailed job description..."
               />
             </div>
+{/* Questions Section in Edit Dialog */}
+            <div className="mt-6 border-t pt-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-900">Application Questions</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isGeneratingQuestions}
+onClick={async () => {
+                    setIsGeneratingQuestions(true);
+                    try {
+                      const token = localStorage.getItem("token");
+                      const res = await fetch(`http://localhost:3001/api/jobs/${editFormData.id}/questions/generate`, {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({
+                          existingQuestions: editJobQuestions.map((q: any) => q.question),
+                        }),
+                      });
+                      if (res.ok) {
+                        const newQs = await res.json();
+                        setNewlyGeneratedQuestions(newQs);
+                        setSelectedNewQuestions(new Set(newQs.map((_: any, i: number) => i)));
+                      }
+                    } catch (err) {
+                      alert("Failed to generate questions");
+                    }
+                    setIsGeneratingQuestions(false);
+                  }}
+                >
+                  {isGeneratingQuestions ? "Generating..." : "✨ Generate New AI Questions"}
+                </Button>
+              </div>
 
+              {/* Existing Questions */}
+              {editJobQuestions.length > 0 && (
+                <div className="mb-4">
+                  <p className="text-xs text-gray-500 mb-2">Existing Questions (uncheck to remove)</p>
+                  <div className="space-y-2">
+                    {editJobQuestions.map((q: any, index: number) => (
+                      <div key={index} className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50">
+                        <input
+                          type="checkbox"
+                          checked={true}
+                          onChange={() => setEditJobQuestions(editJobQuestions.filter((_, i) => i !== index))}
+                          className="mt-1 h-4 w-4 accent-teal-600"
+                        />
+                        <div className="flex-1">
+                          <p className="text-sm text-gray-900">{q.question}</p>
+                          <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded mt-1 inline-block">
+                            {q.questionType === 'YES_NO' ? 'Yes/No' : 'Text Answer'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Newly Generated AI Questions */}
+              {newlyGeneratedQuestions.length > 0 && (
+                <div className="mb-4">
+                  <p className="text-xs text-teal-600 font-medium mb-2">✨ New AI Generated Questions (select to add)</p>
+                  <div className="space-y-2">
+                    {newlyGeneratedQuestions.map((q: any, index: number) => (
+                      <div
+                        key={index}
+                        className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
+                          selectedNewQuestions.has(index) ? 'border-teal-500 bg-teal-50' : 'border-gray-200 bg-white'
+                        }`}
+                        onClick={() => {
+                          const newSet = new Set(selectedNewQuestions);
+                          if (newSet.has(index)) newSet.delete(index);
+                          else newSet.add(index);
+                          setSelectedNewQuestions(newSet);
+                        }}
+                      >
+                        <input type="checkbox" checked={selectedNewQuestions.has(index)} onChange={() => {}} className="mt-1 h-4 w-4 accent-teal-600" />
+                        <div className="flex-1">
+                          <p className="text-sm text-gray-900">{q.question}</p>
+                          <span className="text-xs bg-teal-100 text-teal-700 px-2 py-0.5 rounded mt-1 inline-block">
+                            {q.questionType === 'YES_NO' ? 'Yes/No' : 'Text Answer'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Add Custom Question */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full border-dashed"
+                onClick={() => setEditJobQuestions([...editJobQuestions, { question: '', questionType: 'TEXT', isRequired: false }])}
+              >
+                + Add Custom Question
+              </Button>
+            </div>
             {/* Recruitment Criteria Editor */}
             <div className="mt-6">
               <RecruitmentCriteriaEditor 
@@ -1284,6 +1381,192 @@ const handleDeleteJob = async () => {
     </div>
   </DialogContent>
 </Dialog>
-    </>
+{/* AI Questions Approval Dialog */}
+{/* AI Questions Approval Dialog */}
+<Dialog open={isQuestionsDialogOpen} onOpenChange={setIsQuestionsDialogOpen}>
+  <DialogContent className="max-w-2xl bg-white max-h-[85vh] overflow-y-auto">
+    <DialogHeader>
+      <DialogTitle className="text-gray-900">Review & Customize Questions</DialogTitle>
+      <p className="text-sm text-gray-500 mt-1">
+        Select AI questions and/or add your own. Only selected questions will be shown to candidates.
+      </p>
+    </DialogHeader>
+
+  {/* AI Generated Questions */}
+    {aiGeneratedQuestions.length > 0 && (
+      <div className="mt-4">
+        <div className="flex items-center justify-between mb-2">
+          <h4 className="text-sm font-semibold text-gray-700">AI Generated Questions</h4>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isGeneratingQuestions}
+           onClick={async () => {
+              if (!pendingJobId) return;
+              setIsGeneratingQuestions(true);
+              try {
+                const token = localStorage.getItem("token");
+                const res = await fetch(`http://localhost:3001/api/jobs/${pendingJobId}/questions/generate`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    existingQuestions: aiGeneratedQuestions.map((q: any) => q.question),
+                  }),
+                });
+                if (res.ok) {
+                  const newQs = await res.json();
+                  // ADD to existing, don't replace
+                  const combined = [...aiGeneratedQuestions, ...newQs];
+                  setAiGeneratedQuestions(combined);
+                  // Auto-select only the new ones
+                  const newSelected = new Set(selectedQuestions);
+                  newQs.forEach((_: any, i: number) => newSelected.add(aiGeneratedQuestions.length + i));
+                  setSelectedQuestions(newSelected);
+                }
+              } catch (err) {
+                alert("Failed to generate questions");
+              }
+              setIsGeneratingQuestions(false);
+            }}
+          >
+            {isGeneratingQuestions ? "Generating..." : "✨ Generate More Questions"}
+          </Button>
+        </div>
+        <div className="space-y-3">
+          {aiGeneratedQuestions.map((q: any, index: number) => (
+            <div
+              key={index}
+              className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                selectedQuestions.has(index) ? 'border-teal-500 bg-teal-50' : 'border-gray-200 bg-white'
+              }`}
+              onClick={() => {
+                const newSelected = new Set(selectedQuestions);
+                if (newSelected.has(index)) newSelected.delete(index);
+                else newSelected.add(index);
+                setSelectedQuestions(newSelected);
+              }}
+            >
+              <div className="flex items-start gap-3">
+                <input type="checkbox" checked={selectedQuestions.has(index)} onChange={() => {}} className="mt-1 h-4 w-4 accent-teal-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-900">{q.question}</p>
+                  <div className="flex gap-3 mt-2">
+                    <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">
+                      {q.questionType === 'YES_NO' ? 'Yes/No' : 'Text Answer'}
+                    </span>
+                    {q.isRequired && <span className="text-xs bg-red-100 text-red-600 px-2 py-1 rounded">Required</span>}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
+    {/* Custom Questions */}
+    <div className="mt-6">
+      <div className="flex items-center justify-between mb-2">
+        <h4 className="text-sm font-semibold text-gray-700">Your Custom Questions</h4>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setCustomQuestions([...customQuestions, { question: '', questionType: 'TEXT', isRequired: false }])}
+        >
+          + Add Question
+        </Button>
+      </div>
+      {customQuestions.length === 0 && (
+        <p className="text-xs text-gray-400 mb-2">No custom questions added yet.</p>
+      )}
+      <div className="space-y-3">
+        {customQuestions.map((q: any, index: number) => (
+          <div key={index} className="p-3 border border-blue-200 bg-blue-50 rounded-lg space-y-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={q.question}
+                onChange={(e) => {
+                  const updated = [...customQuestions];
+                  updated[index].question = e.target.value;
+                  setCustomQuestions(updated);
+                }}
+                placeholder="Type your question..."
+                className="flex-1 px-3 py-1.5 text-sm border rounded-md bg-white text-gray-900"
+              />
+              <button onClick={() => setCustomQuestions(customQuestions.filter((_, i) => i !== index))} className="text-red-500 hover:text-red-700 text-sm px-2">✕</button>
+            </div>
+            <div className="flex items-center gap-4">
+              <select
+                value={q.questionType}
+                onChange={(e) => {
+                  const updated = [...customQuestions];
+                  updated[index].questionType = e.target.value;
+                  setCustomQuestions(updated);
+                }}
+                className="h-8 px-2 border rounded-md bg-white text-sm text-gray-900"
+              >
+                <option value="TEXT">Text Answer</option>
+                <option value="YES_NO">Yes / No</option>
+              </select>
+              <label className="flex items-center gap-1 text-xs text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={q.isRequired}
+                  onChange={(e) => {
+                    const updated = [...customQuestions];
+                    updated[index].isRequired = e.target.checked;
+                    setCustomQuestions(updated);
+                  }}
+                />
+                Required
+              </label>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div className="flex justify-between items-center mt-4 pt-4 border-t">
+      <p className="text-sm text-gray-500">
+        {selectedQuestions.size} AI + {customQuestions.filter(q => q.question.trim()).length} custom questions
+      </p>
+      <div className="flex gap-3">
+        <Button variant="outline" onClick={() => { setIsQuestionsDialogOpen(false); setPendingJobId(null); setCustomQuestions([]); }}>
+          Skip Questions
+        </Button>
+        <Button
+          className="bg-teal-600 hover:bg-teal-700"
+          onClick={async () => {
+            if (!pendingJobId) return;
+            const approved = aiGeneratedQuestions.filter((_, i) => selectedQuestions.has(i));
+            const validCustom = customQuestions.filter(q => q.question.trim());
+            const allQuestions = [...approved, ...validCustom];
+            try {
+              const token = localStorage.getItem("token");
+              await fetch(`http://localhost:3001/api/jobs/${pendingJobId}/questions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ questions: allQuestions }),
+              });
+            } catch (err) {
+              console.error('Failed to save questions:', err);
+            }
+            setIsQuestionsDialogOpen(false);
+            setPendingJobId(null);
+            setCustomQuestions([]);
+          }}
+        >
+          Save Questions
+        </Button>
+      </div>
+    </div>
+  </DialogContent>
+</Dialog>
+
+</>
   );
 }

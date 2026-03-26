@@ -5,14 +5,14 @@ const { authenticate, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 async function getAdminId(prisma, userId) {
-  // If bypass token, find the first admin user
+  
   if (userId === 'admin') {
     const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
     if (admin) return admin.id;
   }
   return userId;
 }
-// GET /api/jobs
+
 router.get('/', async (req, res) => {
   try {
     const includeInactive = req.query.includeInactive === 'true';
@@ -37,7 +37,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/jobs/:id
+
 router.get('/:id', async (req, res) => {
   try {
     const job = await prisma.job.findFirst({
@@ -58,7 +58,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST /api/jobs
+
 router.post('/', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, res) => {
   try {
     const {
@@ -72,7 +72,12 @@ router.post('/', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, re
     if (!title || !location || !shortDescription || !fullDescription) {
       return res.status(400).json({ message: 'title, location, shortDescription, fullDescription are required' });
     }
-
+    const existingJob = await prisma.job.findFirst({
+      where: { title: { equals: title, mode: 'insensitive' }, deletedAt: null },
+    });
+    if (existingJob) {
+      return res.status(409).json({ message: `A job with the title "${title}" already exists` });
+    }
     let departmentRecord = null;
     if (department) {
       departmentRecord = await prisma.department.upsert({
@@ -130,8 +135,8 @@ router.post('/', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, re
       },
     });
 
-    // res.status(201).json(formatJob(jobWithSkills));
-    // Auto-generate questions using AI
+    
+    
     try {
       const skillNames = requirements?.skills?.join(', ') || '';
       const questions = await generateJobQuestions(
@@ -162,7 +167,7 @@ router.post('/', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, re
   }
 });
 
-// PATCH /api/jobs/:id
+
 router.patch('/:id', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, res) => {
   try {
     const existing = await prisma.job.findFirst({
@@ -253,14 +258,14 @@ router.delete('/:id', authenticate, requireRole('ADMIN', 'RECRUITER'), async (re
     });
     if (!job) return res.status(404).json({ message: 'Job not found' });
 
-    // Soft delete all applications for this job
+    
     const applications = await prisma.application.findMany({
       where: { jobId: req.params.id, deletedAt: null },
       include: { interviews: true },
     });
 
     for (const app of applications) {
-      // Cancel all interviews for this application
+      
       for (const interview of app.interviews) {
         await prisma.interview.update({
           where: { id: interview.id },
@@ -268,14 +273,14 @@ router.delete('/:id', authenticate, requireRole('ADMIN', 'RECRUITER'), async (re
         }).catch(() => {});
       }
 
-      // Soft delete the application
+      
       await prisma.application.update({
         where: { id: app.id },
         data: { deletedAt: new Date(), status: 'REJECTED' },
       }).catch(() => {});
     }
 
-    // Soft delete the job
+    
     await prisma.job.update({
       where: { id: req.params.id },
       data: { deletedAt: new Date(), status: 'CLOSED' },
@@ -318,7 +323,7 @@ function formatJob(job) {
     _count: job._count || { applications: 0 },
   };
 }
-// GET /api/jobs/:id/questions
+
 router.get('/:id/questions', async (req, res) => {
   try {
     const questions = await prisma.jobQuestion.findMany({
@@ -332,7 +337,7 @@ router.get('/:id/questions', async (req, res) => {
   }
 });
 
-// POST /api/jobs/:id/questions
+
 router.post('/:id/questions', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, res) => {
   try {
     const { questions } = req.body;
@@ -340,10 +345,10 @@ router.post('/:id/questions', authenticate, requireRole('ADMIN', 'RECRUITER'), a
       return res.status(400).json({ message: 'questions array is required' });
     }
 
-    // Delete existing questions first
+    
     await prisma.jobQuestion.deleteMany({ where: { jobId: req.params.id } });
 
-    // Create new questions
+    
     const created = await prisma.jobQuestion.createMany({
       data: questions.map((q) => ({
         jobId: req.params.id,
@@ -362,6 +367,30 @@ router.post('/:id/questions', authenticate, requireRole('ADMIN', 'RECRUITER'), a
   } catch (err) {
     console.error('Save questions error:', err);
     res.status(500).json({ message: 'Failed to save questions' });
+  }
+});
+router.post('/:id/questions/generate', authenticate, requireRole('ADMIN', 'RECRUITER'), async (req, res) => {
+  try {
+    const job = await prisma.job.findFirst({
+      where: { id: req.params.id, deletedAt: null },
+      include: { skills: { include: { skill: true } } },
+    });
+    if (!job) return res.status(404).json({ message: 'Job not found' });
+
+    const skillNames = job.skills?.map(js => js.skill?.name).join(', ') || '';
+    const existingQuestions = req.body?.existingQuestions || [];
+
+    const questions = await generateJobQuestions(
+      job.title,
+      job.fullDescription || job.shortDescription,
+      skillNames,
+      existingQuestions
+    );
+
+    res.json(questions);
+  } catch (err) {
+    console.error('Generate questions error:', err);
+    res.status(500).json({ message: 'Failed to generate questions' });
   }
 });
 module.exports = router;

@@ -244,7 +244,12 @@ setUserRole(role);
         if (cachedApps) {
           const cached = JSON.parse(cachedApps);
           console.log(`⚡ Instantly loaded ${cached.length} candidates from cache`);
-          setCandidates(cached);
+          // setCandidates(cached);
+          setCandidates([...cached].sort((a, b) => {
+  const scoreA = a.score ?? a.aiScore ?? -1;
+  const scoreB = b.score ?? b.aiScore ?? -1;
+  return scoreB - scoreA;
+}));
         }
         
         // 2. BACKGROUND: Refresh from PostgreSQL in parallel
@@ -279,7 +284,12 @@ setUserRole(role);
           await storageService.saveApplications(cleanedApps);
         }
         
-        setCandidates(cleanedApps);
+        // setCandidates(cleanedApps);
+        setCandidates([...cleanedApps].sort((a, b) => {
+  const scoreA = a.score ?? a.aiScore ?? -1;
+  const scoreB = b.score ?? b.aiScore ?? -1;
+  return scoreB - scoreA;
+}));
         console.log('✅ Data synchronized');
       } catch (error) {
         console.error('❌ Failed to load data:', error);
@@ -300,14 +310,13 @@ setUserRole(role);
       candidate.jobTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (candidate.skills && candidate.skills.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = selectedStatus === "All" || candidate.status === selectedStatus;
-    // Only show candidates in review stages before interview scheduling
-    // Once interview is scheduled, they move to Interviews page
+  
     const activeCandidate = (
       candidate.status === "Under Review" || 
       candidate.status === "Review Completed"
     );
     
-    // Show review-stage candidates by default, or filter by specific status
+    
     return matchesSearch && (selectedStatus === "All" ? activeCandidate : matchesStatus);
   });
 
@@ -328,48 +337,124 @@ setUserRole(role);
     }
   };
 
-  const handleViewProfile = (candidate: any) => {
-    setSelectedCandidate(candidate);
-    setIsProfileDialogOpen(true);
+const handleViewProfile = async (candidate: any) => {
+  setSelectedCandidate(candidate);
+  setIsProfileDialogOpen(true);
+
+  setLlmAnalysis("");
+  setCandidateScore(null);
+  setSectionScores({
+    workExperience: null,
+    projects: null,
+    education: null,
+    skills: null,
+    achievements: null,
+    communication: null,
+  });
+
+  try {
+    const allApps = await api.applications.getAll();
+const realApp = allApps.find((a: any) =>
+  a.applicant?.email === candidate.email &&
+  a.job?.title?.toLowerCase() === candidate.jobTitle?.toLowerCase()
+) || allApps.find((a: any) =>
+  a.applicant?.email === candidate.email &&
+  a.jobId === candidate.jobId
+) || allApps.find((a: any) =>
+  a.applicant?.email === candidate.email
+);
+
+    // If resume not analyzed yet, retry once after 4 seconds
+// If resume not analyzed yet, poll every 5 seconds up to 3 times
+if (realApp && !realApp.llmAnalysis?.resumeScore) {
+  let attempts = 0;
+  const pollInterval = setInterval(async () => {
+    attempts++;
+    if (attempts > 3) { clearInterval(pollInterval); return; }
+    try {
+      const freshApps = await api.applications.getAll();
+      const freshApp = freshApps.find((a: any) =>
+        a.applicant?.email === candidate.email &&
+        a.job?.title?.toLowerCase() === candidate.jobTitle?.toLowerCase()
+      );
+      if (freshApp?.llmAnalysis?.resumeScore) {
+        clearInterval(pollInterval);
+        const llm = freshApp.llmAnalysis || {};
+        const answerScore = llm.overallAnswerScore ?? llm.answerScore ?? null;
+        const resumeScore = llm.resumeScore ?? null;
+        const combinedScore = answerScore && resumeScore
+          ? (answerScore + resumeScore) / 2
+          : answerScore || resumeScore || null;
+        setCandidateScore(combinedScore);
+        let displayText = '';
+        if (llm.resumeSummary) displayText += `**Resume Summary:**\n${llm.resumeSummary}\n\n`;
+        displayText += `**Score Breakdown:**\n`;
+        displayText += `- Answer Score: ${answerScore ? answerScore.toFixed(1) + '/10' : 'Not scored yet'}\n`;
+        displayText += `- Resume Score: ${resumeScore ? resumeScore.toFixed(1) + '/10' : 'Not analyzed yet'}\n`;
+        displayText += `- Combined Score: ${combinedScore ? combinedScore.toFixed(1) + '/10' : 'N/A'}\n`;
+        if (llm.answerSummary) displayText += `\n**Answer Summary:**\n${llm.answerSummary}`;
+        setLlmAnalysis(displayText);
+      }
+    } catch (err) { clearInterval(pollInterval); }
+  }, 5000);
+}
     
-    // ALWAYS clear previous analysis to prevent mixing
-    setLlmAnalysis("");
-    setCandidateScore(null);
-    setSectionScores({
-      workExperience: null,
-      projects: null,
-      education: null,
-      skills: null,
-      achievements: null,
-      communication: null,
-    });
-    
-    // Check if analysis already exists for THIS candidate
-    if (candidate.aiAnalysis && candidate.aiScore && candidate.aiAnalyzedDate) {
-      const cacheAge = Date.now() - new Date(candidate.aiAnalyzedDate).getTime();
-      const cacheAgeMinutes = Math.floor(cacheAge / 1000 / 60);
-      
-      console.log('📋 Found cached analysis for:', candidate.applicantName);
-      console.log('  - Cache age:', cacheAgeMinutes, 'minutes');
-      console.log('  - Score:', candidate.aiScore);
-      console.log('  - Section scores:', candidate.sectionScores);
-      console.log('  - Analysis preview:', candidate.aiAnalysis.substring(0, 200) + '...');
-      console.log('  - To force re-analyze, clear localStorage and re-upload resume');
-      
+
+    if (realApp) {
+      const llm = realApp.llmAnalysis || {};
+
+      // 3 scores
+      // Debug — remove this after confirming it works
+console.log("🔍 Full llmAnalysis from DB:", JSON.stringify(llm, null, 2));
+console.log("🔍 Full realApp:", JSON.stringify(realApp, null, 2));
+
+const answerScore = llm.overallAnswerScore ?? llm.answerScore ?? realApp.answerScore ?? null;
+const resumeScore = llm.resumeScore ?? llm.resume_score ?? null;
+      const combinedScore = answerScore && resumeScore
+        ? (answerScore + resumeScore) / 2
+        : answerScore || resumeScore || (realApp.score ? realApp.score / 10 : null);
+
+      setCandidateScore(combinedScore);
+
+      // Build display text
+      let displayText = '';
+
+      if (llm.resumeSummary) {
+        displayText += `**Resume Summary:**\n${llm.resumeSummary}\n\n`;
+      }
+
+      displayText += `**Score Breakdown:**\n`;
+      displayText += `- Answer Score: ${answerScore ? answerScore.toFixed(1) + '/10' : 'Not scored yet'}\n`;
+      displayText += `- Resume Score: ${resumeScore ? resumeScore.toFixed(1) + '/10' : 'Not analyzed yet'}\n`;
+      displayText += `- Combined Score: ${combinedScore ? combinedScore.toFixed(1) + '/10' : 'N/A'}\n`;
+
+      if (llm.answerSummary || realApp.answerSummary) {
+        displayText += `\n**Answer Summary:**\n${llm.answerSummary || realApp.answerSummary}`;
+      }
+
+      if (displayText.trim()) {
+        setLlmAnalysis(displayText);
+      }
+
+      // Update selected candidate with fresh data
+      setSelectedCandidate((prev: any) => ({
+  ...prev,
+  answers: realApp.answers || prev.answers || [],
+  answerScore: answerScore,
+  answerSummary: llm.answerSummary || realApp.answerSummary,
+  answerScores: llm.answerScores || llm.answerScores || realApp.answerScores || [],
+}));
+    }
+  } catch (err) {
+    console.error("Failed to fetch application score from backend:", err);
+    // Fallback to cached data
+    if (candidate.aiAnalysis && candidate.aiScore) {
       setLlmAnalysis(candidate.aiAnalysis);
       setCandidateScore(candidate.aiScore);
-      
-      // Load section scores if available
-      if (candidate.sectionScores) {
-        setSectionScores(candidate.sectionScores);
-      }
-    } else {
-      console.log('🔄 Starting FRESH analysis for:', candidate.applicantName);
-      console.log('  - No cached analysis found or cache expired');
-      // Start LLM analysis
-      analyzeCandidateWithLLM(candidate);
+      if (candidate.sectionScores) setSectionScores(candidate.sectionScores);
     }
-  };
+  }
+};
 
   const analyzeCandidateWithLLM = async (candidate: any) => {
     setIsAnalyzing(true);
@@ -577,8 +662,7 @@ setUserRole(role);
       let prompt = '';
       
       if (hasResumeText) {
-        // Calculate maximum allowed score based on RAG detection
-        // More lenient scoring - focus on VERY HIGH similarity matches (85%+) only
+       
         let maxAllowedScore = 10;
         let scorePenaltyReason = '';
         
@@ -954,40 +1038,7 @@ const updatedCandidates = candidates.map(c => {
 setCandidates(updatedCandidates);
 await storageService.saveApplications(updatedCandidates);
         
-      //   const finalScore = candidateScore || (analysisText.match(/OVERALL SCORE:\s*(\d+(?:\.\d+)?)\s*\/\s*10/i)?.[1] ? 
-      //                     parseFloat(analysisText.match(/OVERALL SCORE:\s*(\d+(?:\.\d+)?)\s*\/\s*10/i)![1]) : null);
-        
-      //   // Extract total points if points-based scoring was used
-      //   let totalPointsEarned = null;
-      //   if (hasCustomCriteria) {
-      //     const totalScoreMatch = analysisText.match(/TOTAL SCORE:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+)/i);
-      //     if (totalScoreMatch) {
-      //       totalPointsEarned = {
-      //         earned: parseFloat(totalScoreMatch[1]),
-      //         max: parseFloat(totalScoreMatch[2])
-      //       };
-      //     }
-      //   }
-        
-      //   const updatedCandidates = candidates.map(c => {
-      //     if (c.id === candidate.id) {
-      //       return {
-      //         ...c,
-      //         aiAnalysis: analysisText,
-      //         aiScore: finalScore,
-      //         sectionScores: extractedSectionScores, // Use extracted value, not state
-      //         scoringType: hasCustomCriteria ? 'points' : 'sections',
-      //         totalPointsEarned: totalPointsEarned,
-      //         totalPossiblePoints: hasCustomCriteria ? totalPossiblePoints : null,
-      //         aiAnalyzedDate: new Date().toISOString()
-      //       };
-      //     }
-      //     return c;
-      //   });
-        
-      //   setCandidates(updatedCandidates);
-      //   await storageService.saveApplications(updatedCandidates);
-      // }
+      
     } catch (error) {
       console.error('LLM Analysis Error:', error);
       const ollamaEndpoint = process.env.NEXT_PUBLIC_OLLAMA_ENDPOINT || 'http://10.10.10.7:12434';
@@ -1042,47 +1093,6 @@ try {
       alert("Failed to schedule interview. Please try again.");
     }
   };
-// const handleDeleteCandidate = async (candidateId: any) => {
-//     if (confirm("Are you sure you want to delete this candidate?")) {
-//       try {
-//         const token = localStorage.getItem("token");
-//         const candidate = candidates.find(c => c.id === candidateId);
-        
-//         if (candidate?.email) {
-//           // First delete all their applications
-//           const res = await fetch(`http://localhost:3001/api/applications`, {
-//             headers: { Authorization: `Bearer ${token}` },
-//           });
-//           const allApps = await res.json();
-//           const candidateApps = allApps.filter((a: any) => 
-//             a.applicant?.email === candidate.email
-//           );
-
-//           // Delete each application
-//           for (const app of candidateApps) {
-//             await fetch(`http://localhost:3001/api/applications/${app.id}`, {
-//               method: 'DELETE',
-//               headers: { Authorization: `Bearer ${token}` },
-//             });
-//           }
-
-//           // Soft delete the candidate
-//           await fetch(`http://localhost:3001/api/applications/candidate/${candidateApps[0]?.applicantId}`, {
-//             method: 'DELETE',
-//             headers: { Authorization: `Bearer ${token}` },
-//           });
-          
-//           console.log('✅ Candidate and applications deleted');
-//         }
-//       } catch (err) {
-//         console.error('Failed to delete:', err);
-//       }
-
-//       const updatedCandidates = candidates.filter(c => c.id !== candidateId);
-//       setCandidates(updatedCandidates);
-//       await storageService.saveApplications(updatedCandidates);
-//     }
-//   };
 const handleDeleteCandidate = async (candidateId: any) => {
   if (confirm("Are you sure you want to delete this candidate?")) {
     try {
@@ -1123,8 +1133,7 @@ const handleDownloadResume = (candidate: any) => {
     if (candidate.resume.startsWith('http')) {
       window.open(candidate.resume, '_blank');
     } else {
-      // const resumeUrl = `http://localhost:3001/uploads/resumes/${candidate.resume}`;
-      // window.open(resumeUrl, '_blank');
+     
       const cleanFilename = candidate.resume.replace(/\.+$/, ''); // remove trailing dots
 const resumeUrl = `http://localhost:3001/uploads/resumes/${cleanFilename}`;
 window.open(resumeUrl, '_blank');
@@ -1548,18 +1557,27 @@ window.open(resumeUrl, '_blank');
           <p className="text-sm text-gray-700 bg-white rounded p-2 border">
             {ans.answerText || 'No answer provided'}
           </p>
-          {selectedCandidate.answerScores?.[idx] && (
-            <div className="mt-2 flex items-center gap-2">
-              <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                selectedCandidate.answerScores[idx].score >= 8 ? 'bg-green-100 text-green-700' :
-                selectedCandidate.answerScores[idx].score >= 6 ? 'bg-yellow-100 text-yellow-700' :
-                'bg-red-100 text-red-700'
-              }`}>
-                Score: {selectedCandidate.answerScores[idx].score}/10
-              </span>
-              <span className="text-xs text-gray-500">{selectedCandidate.answerScores[idx].feedback}</span>
-            </div>
-          )}
+          {(() => {
+  const scores = selectedCandidate.answerScores || [];
+  const scoreEntry = Array.isArray(scores) 
+    ? scores[idx] 
+    : scores[`q${idx}`] || scores[idx];
+  if (!scoreEntry) return null;
+  const scoreVal = scoreEntry.score ?? scoreEntry.Score ?? null;
+  const feedbackVal = scoreEntry.feedback || scoreEntry.Feedback || scoreEntry.reason || '';
+  return scoreVal !== null ? (
+    <div className="mt-2 flex items-center gap-2">
+      <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+        scoreVal >= 8 ? 'bg-green-100 text-green-700' :
+        scoreVal >= 6 ? 'bg-yellow-100 text-yellow-700' :
+        'bg-red-100 text-red-700'
+      }`}>
+        Score: {scoreVal}/10
+      </span>
+      {feedbackVal && <span className="text-xs text-gray-500">{feedbackVal}</span>}
+    </div>
+  ) : null;
+})()}
         </div>
       ))}
     </div>
@@ -1837,11 +1855,17 @@ window.open(resumeUrl, '_blank');
                     </div>
                   )}
 
-                  {!isAnalyzing && !llmAnalysis && (
+{!isAnalyzing && !llmAnalysis && (
                     <div className="text-center py-12 bg-gradient-to-br from-purple-50 to-blue-50">
                       <Sparkles className="h-10 w-10 text-purple-400 mx-auto mb-3" />
-                      <p className="text-sm font-medium text-gray-600">AI Analysis will appear here</p>
-                      <p className="text-xs text-gray-500 mt-1">Comprehensive candidate evaluation</p>
+                      <p className="text-sm font-medium text-gray-600">No AI score yet</p>
+                      <p className="text-xs text-gray-500 mt-1">Score is generated automatically when candidate submits</p>
+                      <button
+                        onClick={() => analyzeCandidateWithLLM(selectedCandidate)}
+                        className="mt-3 text-xs text-purple-600 underline"
+                      >
+                        Analyze manually (fallback)
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1941,4 +1965,3 @@ window.open(resumeUrl, '_blank');
     </>
   );
 }
-

@@ -11,7 +11,7 @@ const signToken = (payload) =>
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
-// Admin login
+
 router.post('/login', async (req, res) => {
   try {
     const { username, password, email } = req.body;
@@ -56,61 +56,6 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Applicant register
-// router.post('/applicant/register', async (req, res) => {
-//   try {
-//     const { fullName, email, password, phone, linkedinUrl } = req.body;
-
-//     if (!fullName || !email || !password) {
-//       return res.status(400).json({ message: 'Name, email and password are required' });
-//     }
-
-//     let candidate = await prisma.candidate.findUnique({
-//       where: { email: email.toLowerCase() },
-//     });
-
-//     if (!candidate) {
-//       candidate = await prisma.candidate.create({
-//         data: {
-//           fullName,
-//           email: email.toLowerCase(),
-//           phone: phone || null,
-//           linkedinUrl: linkedinUrl || null,
-//         },
-//       });
-//     }
-
-//     const passwordHash = await bcrypt.hash(password, 12);
-//     await prisma.candidateAccount.create({
-//       data: {
-//         candidateId: candidate.id,
-//         email: candidate.email,
-//         passwordHash,
-//       },
-//     });
-
-//     const token = signToken({
-//       id: candidate.id,
-//       email: candidate.email,
-//       role: 'CANDIDATE',
-//       fullName: candidate.fullName,
-//     });
-
-//     res.status(201).json({
-//       token,
-//       user: {
-//         id: candidate.id,
-//         email: candidate.email,
-//         fullName: candidate.fullName,
-//         role: 'CANDIDATE',
-//       },
-//     });
-//   } catch (err) {
-//     console.error('Register error:', err);
-//     res.status(500).json({ message: 'Server error' });
-//   }
-// });
-// Applicant register
 router.post('/applicant/register', async (req, res) => {
   try {
     const { fullName, email, password, phone, linkedinUrl } = req.body;
@@ -127,29 +72,29 @@ router.post('/applicant/register', async (req, res) => {
     });
 
     if (candidate && !candidate.deletedAt) {
-      // Active candidate already exists — email is taken
+      
       return res.status(409).json({ message: 'An account with this email already exists' });
     }
 
     if (candidate && candidate.deletedAt) {
-      // Previously deleted — clean up old account, restore candidate
+      
       if (candidate.account) {
         await prisma.candidateAccount.delete({
           where: { candidateId: candidate.id },
         });
       }
-      // Restore the candidate row
+      
       candidate = await prisma.candidate.update({
         where: { id: candidate.id },
         data: {
           fullName,
           phone: phone || null,
           linkedinUrl: linkedinUrl || null,
-          deletedAt: null,  // un-soft-delete
+          deletedAt: null,  
         },
       });
     } else {
-      // Brand new candidate
+      
       candidate = await prisma.candidate.create({
         data: {
           fullName,
@@ -191,7 +136,7 @@ router.post('/applicant/register', async (req, res) => {
   }
 });
 
-// Applicant login
+
 router.post('/applicant/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -200,14 +145,14 @@ router.post('/applicant/login', async (req, res) => {
       return res.status(400).json({ message: 'Email and password required' });
     }
 
-    // const account = await prisma.candidateAccount.findUnique({
-    //   where: { email: email.toLowerCase() },
-    //   include: { candidate: true },
-    // });
+    
+    
+    
+    
 
-    // if (!account) {
-    //   return res.status(401).json({ message: 'Invalid credentials' });
-    // }
+    
+    
+    
     const account = await prisma.candidateAccount.findUnique({
       where: { email: email.toLowerCase() },
       include: { candidate: true },
@@ -217,7 +162,7 @@ router.post('/applicant/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Check if account is soft deleted
+    
     if (account.candidate?.deletedAt) {
       return res.status(401).json({ message: 'This account has been deleted' });
     }
@@ -249,7 +194,7 @@ router.post('/applicant/login', async (req, res) => {
   }
 });
 
-// Get current user
+
 router.get('/me', authenticate, async (req, res) => {
   try {
     if (req.user.role === 'CANDIDATE') {
@@ -268,37 +213,8 @@ router.get('/me', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
-// Update candidate profile
-// router.patch('/candidate/profile', authenticate, async (req, res) => {
-//   try {
-//     const { fullName, phone, linkedinUrl } = req.body;
 
-//     if (req.user.role !== 'CANDIDATE') {
-//       return res.status(403).json({ message: 'Only candidates can update profile' });
-//     }
 
-//     const updated = await prisma.candidate.update({
-//       where: { id: req.user.id },
-//       data: {
-//         ...(fullName && { fullName }),
-//         ...(phone !== undefined && { phone }),
-//         ...(linkedinUrl !== undefined && { linkedinUrl }),
-//       },
-//     });
-
-//     res.json({
-//       id: updated.id,
-//       fullName: updated.fullName,
-//       email: updated.email,
-//       phone: updated.phone,
-//       linkedinUrl: updated.linkedinUrl,
-//     });
-//   } catch (err) {
-//     console.error('Update profile error:', err);
-//     res.status(500).json({ message: 'Failed to update profile' });
-//   }
-// });
-// Update candidate profile + skills
 router.patch('/candidate/profile', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'CANDIDATE') {
@@ -307,7 +223,7 @@ router.patch('/candidate/profile', authenticate, async (req, res) => {
 
     const { fullName, phone, linkedinUrl, skills } = req.body;
 
-    // Update candidate basic info
+    
     const updated = await prisma.candidate.update({
       where: { id: req.user.id },
       data: {
@@ -317,18 +233,18 @@ router.patch('/candidate/profile', authenticate, async (req, res) => {
       },
     });
 
-    // Save skills if provided
+    
     if (skills && Array.isArray(skills)) {
-      // Delete existing skills for this candidate
+      
       await prisma.candidateSkill.deleteMany({
         where: { candidateId: req.user.id },
       });
 
-      // Add new skills
+      
       for (const skillName of skills) {
         if (!skillName.trim()) continue;
 
-        // Find or create skill
+        
         let skill = await prisma.skill.findUnique({
           where: { name: skillName.trim() },
         });
@@ -339,7 +255,7 @@ router.patch('/candidate/profile', authenticate, async (req, res) => {
           });
         }
 
-        // Link skill to candidate
+        
         await prisma.candidateSkill.create({
           data: {
             candidateId: req.user.id,
@@ -368,13 +284,13 @@ router.delete('/candidate/account', authenticate, async (req, res) => {
       return res.status(403).json({ message: 'Only candidates can delete their own account' });
     }
 
-    // Get all applications for this candidate
+    
     const applications = await prisma.application.findMany({
       where: { candidateId: req.user.id, deletedAt: null },
       include: { interviews: true },
     });
 
-    // Cancel all interviews
+    
     for (const app of applications) {
       for (const interview of app.interviews) {
         await prisma.interview.update({
@@ -383,7 +299,7 @@ router.delete('/candidate/account', authenticate, async (req, res) => {
         }).catch(() => {});
       }
 
-      // Soft delete each application
+      
       await prisma.application.update({
         where: { id: app.id },
         data: { 
@@ -393,7 +309,7 @@ router.delete('/candidate/account', authenticate, async (req, res) => {
       }).catch(() => {});
     }
 
-    // Soft delete the candidate
+    
     await prisma.candidate.update({
       where: { id: req.user.id },
       data: { deletedAt: new Date() },
@@ -405,7 +321,7 @@ router.delete('/candidate/account', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to delete account' });
   }
 });
-// Admin: Create recruiter account
+
 router.post('/recruiter/create', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN') {
@@ -449,7 +365,7 @@ router.post('/recruiter/create', authenticate, async (req, res) => {
   }
 });
 
-// Admin: Get all recruiters
+
 router.get('/recruiters', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN') {
@@ -467,7 +383,7 @@ router.get('/recruiters', authenticate, async (req, res) => {
   }
 });
 
-// Admin: Deactivate recruiter
+
 router.patch('/recruiter/:id/deactivate', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN') {
@@ -484,7 +400,7 @@ router.patch('/recruiter/:id/deactivate', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to deactivate recruiter' });
   }
 });
-// Admin: Activate recruiter
+
 router.patch('/recruiter/:id/activate', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN') return res.status(403).json({ message: 'Only admins can activate recruiters' });
@@ -495,7 +411,7 @@ router.patch('/recruiter/:id/activate', authenticate, async (req, res) => {
   }
 });
 
-// Admin: Delete recruiter permanently
+
 router.delete('/recruiter/:id/delete', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN') return res.status(403).json({ message: 'Only admins can delete recruiters' });
@@ -505,7 +421,7 @@ router.delete('/recruiter/:id/delete', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to delete recruiter' });
   }
 });
-// Admin: Delete candidate (soft delete + clean up account)
+
 router.delete('/candidate/:id/delete', authenticate, async (req, res) => {
   try {
     if (req.user.role !== 'ADMIN' && req.user.role !== 'RECRUITER') {
@@ -523,7 +439,7 @@ router.delete('/candidate/:id/delete', authenticate, async (req, res) => {
       return res.status(404).json({ message: 'Candidate not found' });
     }
 
-    // Cancel all interviews for this candidate's applications
+    
     const applications = await prisma.application.findMany({
       where: { candidateId, deletedAt: null },
       include: { interviews: true },
@@ -543,14 +459,14 @@ router.delete('/candidate/:id/delete', authenticate, async (req, res) => {
       }).catch(() => {});
     }
 
-    // Delete the CandidateAccount so email is freed up for re-registration
+    
     if (candidate.account) {
       await prisma.candidateAccount.delete({
         where: { candidateId },
       }).catch(() => {});
     }
 
-    // Soft delete the candidate
+    
     await prisma.candidate.update({
       where: { id: candidateId },
       data: { deletedAt: new Date() },

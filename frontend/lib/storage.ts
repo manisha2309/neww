@@ -7,25 +7,46 @@ import api, { type Application, type Job, type Interview } from './api';
 
 // Transform localStorage format to API format
 function transformToApiFormat(localStorageApp: any): any {
+  // return {
+  //   // jobId: localStorageApp.jobId || 'default-job-id', // Default job for imports
+  //   jobId: localStorageApp.jobId || localStorageApp.id || 'default-job-id',
+  //   applicantName: localStorageApp.applicantName,
+  //   applicantEmail: localStorageApp.email,
+  //   phone: localStorageApp.phone || 'N/A',
+  //   resumeUrl: localStorageApp.resume || localStorageApp.resumeUrl || '',
+  //   linkedinUrl: localStorageApp.linkedin || null,
+  //   llmAnalysis: {
+  //     analysis: localStorageApp.aiAnalysis || null,
+  //     ragDetections: localStorageApp.ragDetections || null,
+  //     githubVerification: localStorageApp.githubVerification || null,
+  //     resumeData: localStorageApp.resumeData || null, // Preserve for frontend
+  //   },
+  //   score: localStorageApp.aiScore || null,
+  //   status: mapStatus(localStorageApp.status),
+  //   flag: mapFlag(localStorageApp),
+  //   warningMessage: localStorageApp.warningMessage || null,
+  // };
   return {
-    // jobId: localStorageApp.jobId || 'default-job-id', // Default job for imports
-    jobId: localStorageApp.jobId || localStorageApp.id || 'default-job-id',
-    applicantName: localStorageApp.applicantName,
-    applicantEmail: localStorageApp.email,
-    phone: localStorageApp.phone || 'N/A',
-    resumeUrl: localStorageApp.resume || localStorageApp.resumeUrl || '',
-    linkedinUrl: localStorageApp.linkedin || null,
-    llmAnalysis: {
-      analysis: localStorageApp.aiAnalysis || null,
-      ragDetections: localStorageApp.ragDetections || null,
-      githubVerification: localStorageApp.githubVerification || null,
-      resumeData: localStorageApp.resumeData || null, // Preserve for frontend
-    },
-    score: localStorageApp.aiScore || null,
-    status: mapStatus(localStorageApp.status),
-    flag: mapFlag(localStorageApp),
-    warningMessage: localStorageApp.warningMessage || null,
-  };
+  jobId: localStorageApp.jobId || localStorageApp.id || 'default-job-id',
+  applicantName: localStorageApp.applicantName,
+  applicantEmail: localStorageApp.email,
+  phone: localStorageApp.phone || 'N/A',
+  resumeUrl: localStorageApp.resume || localStorageApp.resumeUrl || '',
+  linkedinUrl: localStorageApp.linkedin || null,
+  resumeText: localStorageApp.resumeText ||
+            localStorageApp.resumeData?.extractedText || 
+            localStorageApp.llmAnalysis?.resumeData?.extractedText || null,
+  llmAnalysis: {
+    analysis: localStorageApp.aiAnalysis || null,
+    ragDetections: localStorageApp.ragDetections || null,
+    githubVerification: localStorageApp.githubVerification || null,
+    resumeData: localStorageApp.resumeData || null,
+  },
+  score: localStorageApp.aiScore || null,
+  status: mapStatus(localStorageApp.status),
+  flag: mapFlag(localStorageApp),
+  warningMessage: localStorageApp.warningMessage || null,
+};
 }
 
 // Transform API format to localStorage format
@@ -55,6 +76,7 @@ answerScore: apiApp.llmAnalysis?.overallAnswerScore || null,
 answerSummary: apiApp.llmAnalysis?.answerSummary || null,
 answerScores: apiApp.llmAnalysis?.answerScores || null,
     resumeData: llmAnalysis?.resumeData || null, // Preserve for frontend
+    resumeText: (apiApp as any).resumeText || null,
     ragDetections: llmAnalysis?.ragDetections || null,
     githubVerification: llmAnalysis?.githubVerification || null,
     warningMessage: apiApp.warningMessage || null,

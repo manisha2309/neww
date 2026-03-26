@@ -31,7 +31,7 @@ const STATUS_MAP_REVERSE = {
   'REJECTED': 'REJECTED',
 };
 
-// GET /api/applications
+
 router.get('/', authenticate, async (req, res) => {
   try {
     const whereClause =
@@ -63,7 +63,7 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/applications/job/:jobId
+
 router.get('/job/:jobId', authenticate, async (req, res) => {
   try {
     const applications = await prisma.application.findMany({
@@ -88,8 +88,8 @@ router.get('/job/:jobId', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/applications/:id
-// GET /api/applications/:id
+
+
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const application = await prisma.application.findFirst({
@@ -114,39 +114,17 @@ router.get('/:id', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch application' });
   }
 });
-// router.get('/:id', authenticate, async (req, res) => {
-//   try {
-// const application = await prisma.application.findFirst({
-//   where: { id: req.params.id },
-//   include: {
-//     job: {
-//       include: {
-//         questions: true,
-//       }
-//     },
-//   },
-// });
 
-// console.log('📋 Application found:', application?.id);
-// console.log('📋 Job found:', application?.job?.title);
-// console.log('📋 Questions to score:', questionsAndAnswers.length);
-//     if (!application) return res.status(404).json({ message: 'Application not found' });
-
-//     res.json(formatApplication(application));
-//   } catch (err) {
-//     console.error('Get application error:', err);
-//     res.status(500).json({ message: 'Failed to fetch application' });
-//   }
-// });
-
-// POST /api/applications
 router.post('/', async (req, res) => {
-  try {
+  try { 
     const {
-      jobId, applicantName, applicantEmail,
-      phone, resumeUrl, linkedinUrl,
-      llmAnalysis, score, status, flag, warningMessage,
-    } = req.body;
+  jobId, applicantName, applicantEmail,
+  phone, resumeUrl, linkedinUrl,
+  llmAnalysis, score, status, flag, warningMessage,
+  resumeText,
+} = req.body;
+const finalResumeText = resumeText || 
+  (llmAnalysis?.resumeData?.extractedText) || null;
 
     if (!jobId || !applicantName || !applicantEmail || !resumeUrl) {
       return res.status(400).json({ message: 'jobId, applicantName, applicantEmail, resumeUrl are required' });
@@ -188,17 +166,17 @@ router.post('/', async (req, res) => {
 
     const analysisData = { ...(llmAnalysis || {}), flag: flag || 'PENDING' };
     const dbStatus = STATUS_MAP[status] || 'APPLIED';
-
     const application = await prisma.application.create({
-      data: {
-        candidateId: candidate.id,
-        jobId,
-        resumeUrl,
-        status: dbStatus,
-        score: score ? parseInt(score) : null,
-        warningMessage: warningMessage || null,
-        llmAnalysis: analysisData,
-      },
+  data: {
+    candidateId: candidate.id,
+    jobId,
+    resumeUrl,
+    status: dbStatus,
+    score: score ? parseInt(score) : null,
+    warningMessage: warningMessage || null,
+    llmAnalysis: analysisData,
+    resumeText: finalResumeText || null,
+  },
       include: {
         candidate: true,
         job: {
@@ -210,15 +188,50 @@ router.post('/', async (req, res) => {
         interviews: true,
       },
     });
+ if (finalResumeText && finalResumeText.length > 100) {
+  const { addToQueue } = require('../services/analysisQueue');
+  addToQueue(async () => {
+    try {
+      console.log(`🤖 Queue: Resume analysis starting for ${application.id}`);
+      const { analyzeResume } = require('../services/ai');
+    const result = await analyzeResume(
+  job.title,
+  job.fullDescription || '',
+  finalResumeText
+);
+      await prisma.application.update({
+        where: { id: application.id },
+        data: {
+          resumeText: finalResumeText,
+          llmAnalysis: {
+            ...analysisData,
+            resumeScore: result.resumeScore,
+            resumeSummary: result.summary,
+            resumeStrengths: result.strengths,
+            resumeFlag: result.flag,
+          },
+        },
+      });
+      console.log(`✅ Queue: Resume analysis done for ${application.id}: ${result.resumeScore}/10`);
+    } catch (err) {
+      console.error('Queue: Resume analysis failed:', err);
+    }
+  });
+  console.log('resumeText length on submit:', resumeText ? resumeText.length : 'NULL');
+}
 
-    res.status(201).json(formatApplication(application));
+
+
+res.status(201).json(formatApplication(application));
+
+    
   } catch (err) {
     console.error('Create application error:', err);
     res.status(500).json({ message: 'Failed to create application' });
   }
 });
 
-// PATCH /api/applications/:id
+
 router.patch('/:id', authenticate, async (req, res) => {
   try {
     const application = await prisma.application.findFirst({
@@ -258,7 +271,7 @@ router.patch('/:id', authenticate, async (req, res) => {
   }
 });
 
-// DELETE /api/applications/:id
+
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const application = await prisma.application.findFirst({
@@ -325,11 +338,18 @@ function formatApplication(app) {
       createdAt: app.job.createdAt,
       updatedAt: app.job.updatedAt,
     } : null,
-    interviews: app.interviews || [],
+
+
+
+
+interviews: app.interviews || [],
     answers: app.answers || [],
+    answerScore: llmData.overallAnswerScore || null,
+    answerSummary: llmData.answerSummary || null,
+    answerScores: llmData.answerScores || null,
   };
 }
-// DELETE /api/applications/candidate/:candidateId (soft delete)
+
 router.delete('/candidate/:candidateId', authenticate, async (req, res) => {
   try {
     await prisma.candidate.update({
@@ -342,35 +362,7 @@ router.delete('/candidate/:candidateId', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to delete candidate' });
   }
 });
-// POST /api/applications/:id/answers
-// router.post('/:id/answers', async (req, res) => {
-//   try {
-//     const { answers } = req.body;
-//     if (!answers || !Array.isArray(answers)) {
-//       return res.status(400).json({ message: 'answers array is required' });
-//     }
 
-//     // Delete existing answers for this application
-//     await prisma.applicationAnswer.deleteMany({
-//       where: { applicationId: req.params.id },
-//     });
-
-//     // Save new answers
-//     await prisma.applicationAnswer.createMany({
-//       data: answers.map((a) => ({
-//         applicationId: req.params.id,
-//         questionId: a.questionId,
-//         answerText: a.answerText || '',
-//       })),
-//     });
-
-//     res.status(201).json({ message: 'Answers saved successfully' });
-//   } catch (err) {
-//     console.error('Save answers error:', err);
-//     res.status(500).json({ message: 'Failed to save answers' });
-//   }
-// });
-// POST /api/applications/:id/answers
 router.post('/:id/answers', async (req, res) => {
   try {
     const { answers } = req.body;
@@ -378,12 +370,12 @@ router.post('/:id/answers', async (req, res) => {
       return res.status(400).json({ message: 'answers array is required' });
     }
 
-    // Delete existing answers
+    
     await prisma.applicationAnswer.deleteMany({
       where: { applicationId: req.params.id },
     });
 
-    // Save new answers
+    
     await prisma.applicationAnswer.createMany({
       data: answers.map(a => ({
         applicationId: req.params.id,
@@ -392,7 +384,7 @@ router.post('/:id/answers', async (req, res) => {
       })),
     });
 
-    // Get application with job details for scoring
+    
     const application = await prisma.application.findFirst({
       where: { id: req.params.id },
       include: {
@@ -401,12 +393,12 @@ router.post('/:id/answers', async (req, res) => {
     });
 
     if (application) {
-      // Get questions for scoring
+      
       const questions = await prisma.jobQuestion.findMany({
         where: { jobId: application.jobId },
       });
 
-      // Build questions and answers array for AI
+      
       const questionsAndAnswers = answers.map(a => {
         const question = questions.find(q => q.id === a.questionId);
         return {
@@ -416,18 +408,18 @@ router.post('/:id/answers', async (req, res) => {
       }).filter(qa => qa.question);
 
       if (questionsAndAnswers.length > 0) {
-        // Score answers using AI
+        
         const aiResult = await scoreAnswers(
           application.job?.title || '',
           application.job?.fullDescription || '',
           questionsAndAnswers
         );
 
-        // Save score to application
+        
         await prisma.application.update({
           where: { id: req.params.id },
           data: {
-            score: Math.round(aiResult.overallScore * 10), // Store as 0-100
+            score: Math.round(aiResult.overallScore * 10), 
             llmAnalysis: {
               ...(application.llmAnalysis || {}),
               answerScores: aiResult.scores,
@@ -447,4 +439,92 @@ router.post('/:id/answers', async (req, res) => {
     res.status(500).json({ message: 'Failed to save answers' });
   }
 });
+
+
+router.post('/analyze-resume/:id', async (req, res) => {
+  try {
+    const application = await prisma.application.findUnique({
+      where: { id: req.params.id },
+      include: { job: true }
+    });
+
+    if (!application || !application.resumeText) {
+      return res.status(400).json({ error: 'No resume text found for this application' });
+    }
+
+    const { addToQueue } = require('../services/analysisQueue');
+    const { analyzeResume } = require('../services/ai');
+
+    addToQueue(async () => {
+      const result = await analyzeResume(
+        application.job.title,
+        application.job.fullDescription || '',
+        application.resumeText
+      );
+      await prisma.application.update({
+        where: { id: application.id },
+        data: {
+          llmAnalysis: {
+            ...(application.llmAnalysis || {}),
+            resumeScore: result.resumeScore,
+            resumeSummary: result.summary,
+            resumeStrengths: result.strengths,
+            resumeFlag: result.flag,
+          }
+        }
+      });
+      console.log(`✅ Resume analysis done for ${application.id}: ${result.resumeScore}/10`);
+    });
+
+    res.json({ message: 'Resume analysis queued' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to queue analysis' });
+  }
+});
+router.post('/analyze-all-resumes', async (req, res) => {
+  try {
+    const apps = await prisma.application.findMany({
+      where: { resumeText: { not: null } },
+      include: { job: true }
+    });
+
+    const { addToQueue } = require('../services/analysisQueue');
+    const { analyzeResume } = require('../services/ai');
+
+    let queued = 0;
+    for (const app of apps) {
+      
+      const llm = app.llmAnalysis || {};
+      if (llm.resumeScore) continue;
+
+      addToQueue(async () => {
+        const result = await analyzeResume(
+          app.job.title,
+          app.job.fullDescription || '',
+          app.resumeText
+        );
+        await prisma.application.update({
+          where: { id: app.id },
+          data: {
+            llmAnalysis: {
+              ...(app.llmAnalysis || {}),
+              resumeScore: result.resumeScore,
+              resumeSummary: result.summary,
+              resumeStrengths: result.strengths,
+              resumeFlag: result.flag,
+            }
+          }
+        });
+        console.log(`✅ Done: ${app.id} → ${result.resumeScore}/10`);
+      });
+      queued++;
+    }
+
+    res.json({ message: `Queued ${queued} applications for resume analysis` });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed' });
+  }
+});
+
 module.exports = router;

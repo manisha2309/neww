@@ -68,8 +68,7 @@ export default function MyApplicationsPage() {
         jobId: app.jobId,
         jobTitle: app.job?.title || '',
         department: app.job?.department || '',
-        // location: app.job?.location || '',
-        // location: app.job?.location || app.applicant?.resumeUrl || 'Remote',
+       
         location: app.job?.location || 'Remote',
         jobType: app.job?.type || '',
         salary: app.job?.ctcRange || 'None',
@@ -91,17 +90,7 @@ export default function MyApplicationsPage() {
     if (savedJobs) setJobs(JSON.parse(savedJobs));
   })();
 }, []);
-  // useEffect(() => {
-  //   const savedApplications = localStorage.getItem("applications");
-  //   if (savedApplications) {
-  //     setApplications(JSON.parse(savedApplications));
-  //   }
 
-  //   const savedJobs = localStorage.getItem("jobOpenings");
-  //   if (savedJobs) {
-  //     setJobs(JSON.parse(savedJobs));
-  //   }
-  // }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("userType");
@@ -140,20 +129,7 @@ const handleDownloadApplication = (application: any) => {
     const resumeUrl = `http://localhost:3001/uploads/resumes/${application.resume}`;
     window.open(resumeUrl, '_blank');
   };
-  // const handleDownloadApplication = (application: any) => {
-  //   if (application.resumeData && application.resumeData.data) {
-  //     const link = document.createElement('a');
-  //     link.href = application.resumeData.data;
-  //     link.download = application.resumeData.name;
-  //     document.body.appendChild(link);
-  //     link.click();
-  //     document.body.removeChild(link);
-  //   } else if (application.resume) {
-  //     alert("Resume file needs to be re-uploaded with the new system. Original filename: " + application.resume);
-  //   } else {
-  //     alert("No resume attached to this application");
-  //   }
-  // };
+ 
 
   const handleWithdrawApplication = (applicationId: number) => {
     if (confirm("Are you sure you want to withdraw this application? This action cannot be undone.")) {

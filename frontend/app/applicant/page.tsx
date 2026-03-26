@@ -229,37 +229,6 @@ try {
   const groqData = await groqResponse.json();
   analysisText = groqData.choices?.[0]?.message?.content || '';
 }    
-// const response = await fetch(`${ollamaEndpoint}/api/generate`, {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({
-      //     model: ollamaModel,
-      //     prompt: prompt,
-      //     stream: true,
-      //     options: { temperature: 0.7, top_p: 0.9 }
-      //   }),
-      // });
-
-      // if (!response.ok) throw new Error('AI service unavailable');
-
-      // const reader = response.body?.getReader();
-      // const decoder = new TextDecoder();
-      // let analysisText = '';
-
-      // if (reader) {
-      //   while (true) {
-      //     const { done, value } = await reader.read();
-      //     if (done) break;
-      //     const chunk = decoder.decode(value);
-      //     const lines = chunk.split('\n').filter(line => line.trim());
-      //     for (const line of lines) {
-      //       try {
-      //         const json = JSON.parse(line);
-      //         if (json.response) analysisText += json.response;
-      //       } catch (e) { }
-      //     }
-      //   }
-      // }
 
       // Parse result
       const qualityMatch = analysisText.match(/QUALITY:\s*(RED|YELLOW|GREEN)/i);
@@ -312,29 +281,7 @@ try {
     setShowStorageWarning(false);
   };
 
-  // const handleApplyClick = async(job: any) => {
-  //   setSelectedJob(job);
-    
-  //   // Pre-fill form with profile data if available
-  //   const userProfile = localStorage.getItem("userProfile");
-  //   if (userProfile) {
-  //     const profile = JSON.parse(userProfile);
-  //     console.log('📋 Pre-filling application with profile data');
-  //     console.log('- Profile resume:', profile.resume);
-  //     console.log('- Profile resumeData exists:', !!profile.resumeData);
-  //     console.log('- Profile resume text length:', profile.resumeData?.extractedText?.length || 0);
-      
-  //     setApplicationForm({
-  //       fullName: profile.fullName || "",
-  //       email: profile.email || "",
-  //       phone: profile.phone || "",
-  //       resume: profile.resume || "",
-  //       resumeFile: null,
-  //       coverLetter: "",
-  //       experience: profile.yearsOfExperience || "",
-  //       currentLocation: profile.location || "",
-  //     });
-  //   }
+  
   const handleApplyClick = async (job: any) => {
     setSelectedJob(job);
 
@@ -455,18 +402,7 @@ if (jobQuestions.length > 0 && Object.keys(questionAnswers).length > 0) {
       }));
 
     if (answers.length > 0) {
-      // Get the application ID from the saved application
-      // const allApps = await storageService.loadApplications();
-      // const savedApp = allApps[allApps.length - 1];
-      
-      // if (savedApp?.id) {
-      //   await fetch(`http://localhost:3001/api/applications/${savedApp.id}/answers`, {
-      //     method: 'POST',
-      //     headers: { 'Content-Type': 'application/json' },
-      //     body: JSON.stringify({ answers }),
-      //   });
-      //   console.log('✅ Answers saved successfully');
-      // }
+ 
       const allApps = await storageService.loadApplications();
       const savedApp = allApps.find((a: any) =>
         (a.email === applicationData.email || 
@@ -748,30 +684,7 @@ if (jobQuestions.length > 0 && Object.keys(questionAnswers).length > 0) {
           <p className="text-gray-600">Discover opportunities that match your skills and interests</p>
         </div>
 
-        {/* Storage Info Banner - Now showing PostgreSQL status */}
-        {storageInfo.apps > 0 && (
-          <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-4 flex items-center justify-between animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 bg-green-100 rounded-full flex items-center justify-center shrink-0">
-                <svg className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-green-900">PostgreSQL Storage Active</p>
-                <p className="text-xs text-green-700">
-                  {storageInfo.apps} applications synced. Unlimited storage available via Docker.
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setStorageInfo({ apps: 0, sizeKB: 0 })}
-              className="text-green-600 hover:text-green-800 px-2"
-            >
-              ✕
-            </button>
-          </div>
-        )}
+
 
         {/* Search Bar */}
         <Card className="mb-8 shadow-sm animate-slide-in animate-delay-100">
