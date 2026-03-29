@@ -1,9 +1,17 @@
 // API Client for backend communication
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
-interface ApiError {
-  message: string;
+// interface ApiError {
+//   message: string;
+//   statusCode: number;
+// }
+class ApiError extends Error {
   statusCode: number;
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+  }
 }
 
 class ApiClient {
@@ -37,7 +45,8 @@ class ApiClient {
           message: 'An error occurred',
           statusCode: response.status,
         }));
-        throw new Error (error.message || `HTTP ${response.status}`);
+        // throw new Error (error.message || `HTTP ${response.status}`);
+        throw new ApiError(error.message || `HTTP ${response.status}`, response.status);
       }
 
       // Handle 204 No Content

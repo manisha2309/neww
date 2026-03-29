@@ -11,7 +11,8 @@
     "db:seed": "node src/seed.js",
     "db:studio": "npx prisma studio",
     "db:reset": "npx prisma migrate reset --force && node src/seed.js",
-    "setup": "npm install && npx prisma generate && npx prisma migrate dev --name init && node src/seed.js"
+    "setup": "npm install && npx prisma generate && npx prisma migrate dev --name init && node src/seed.js",
+    "studio": "prisma studio --schema=./prisma/schema.prisma"
   },
   "dependencies": {
     "@langchain/groq": "^1.0.3",
@@ -32,14 +33,13 @@
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
-    "groq-sdk": "^1.1.1",
     "ioredis": "^5.9.2",
     "jsonwebtoken": "^9.0.3",
     "langchain": "^1.2.11",
     "multer": "^2.1.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
-    "prisma": "^5.10.0",
+    "prisma": "^5.22.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
