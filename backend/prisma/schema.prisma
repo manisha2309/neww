@@ -135,25 +135,15 @@ model JobSkill {
 }
 
 model Candidate {
-  id                 String    @id @default(uuid())
-  fullName           String    @map("full_name")
-  email              String    @unique
-  phone              String?
-  linkedinUrl        String?   @map("linkedin_url")
-  profilePhotoUrl    String?   @map("profile_photo_url")
-  location           String?
-  currentTitle       String?   @map("current_title")
-  yearsOfExperience  String?   @map("years_of_experience")
-  education          String?
-  university         String?
-  graduationYear     String?   @map("graduation_year")
-  about              String?
-  resumeText         String?   @map("resume_text")
-  resumeFilename     String?   @map("resume_filename")
-  resumeExtractedAt  DateTime? @map("resume_extracted_at")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  deletedAt          DateTime? @map("deleted_at")
+  id              String    @id @default(uuid())
+  fullName        String    @map("full_name")
+  email           String    @unique
+  phone           String?
+  linkedinUrl     String?   @map("linkedin_url")
+  profilePhotoUrl String?   @map("profile_photo_url")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
 
   account      CandidateAccount?
   skills       CandidateSkill[]

@@ -2,8 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 require('dotenv').config();
-// const referralsRouter = require("./routes/referrals");
-const referralsRouter = require("./src/routes/referrals");
+
 const app = express();
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
@@ -24,7 +23,6 @@ app.use('/api/applications', require('./src/routes/applications'));
 app.use('/api/interviews',   require('./src/routes/interviews'));
 app.use('/api/upload',       require('./src/routes/upload'));
 app.use('/api/departments',  require('./src/routes/departments'));
-app.use("/api/referrals", referralsRouter);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

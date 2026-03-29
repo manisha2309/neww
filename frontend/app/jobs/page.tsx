@@ -57,8 +57,6 @@ export default function JobOpeningsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [jobs, setJobs] = useState<any[]>([]);
   const [selectedJob, setSelectedJob] = useState<any>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
   const [editFormData, setEditFormData] = useState<any>({});
   const [recruitmentCriteria, setRecruitmentCriteria] = useState<RecruitmentCriteria>(defaultCriteria);
   const [formData, setFormData] = useState({
@@ -133,110 +131,109 @@ const [isEditQuestionsDialogOpen, setIsEditQuestionsDialogOpen] = useState(false
   
   
 const handleCreateJob = async () => {
-  if (isCreating) return;
-  if (!formData.postingTitle || !formData.departmentName) {
-    alert("Please fill in required fields (Posting Title and Department Name)");
-    return;
-  }
-  if (formData.targetDate) {
-    const today = new Date().toISOString().split("T")[0];
-    if (formData.targetDate < today) {
-      alert("Target date must be a future date");
+
+    if (!formData.postingTitle || !formData.departmentName) {
+      alert("Please fill in required fields (Posting Title and Department Name)");
       return;
     }
-  }
-  setIsCreating(true);
-  try {
-    const created = await api.jobs.create({
-      title: formData.postingTitle,
-      department: formData.departmentName,
-      location: formData.remoteJob ? "Remote" : `${formData.city}, ${formData.province}`,
-      type: formData.jobType === 'Full time' ? 'FULL_TIME' : formData.jobType.toUpperCase() as any,
-      shortDescription: formData.jobDescription || formData.postingTitle,
-      fullDescription: formData.jobDescription || formData.postingTitle,
-      requirements: {
-        skills: formData.requiredSkills ? formData.requiredSkills.split(',').map((s: string) => s.trim()) : [],
-        experience: formData.workExperience,
-        education: '',
-      },
-      ctcRange: formData.salary !== 'None' ? formData.salary : null,
-      isActive: true,
-      industry: formData.industry,
-      scoringCriteria: recruitmentCriteria,
-      createdById: '',
-    } as any);
 
-    const newJob = {
-      id: created.id,
-      postingTitle: created.title,
-      departmentName: created.department,
-      location: created.location,
-      jobType: formData.jobType,
-      numPositions: formData.numPositions,
-      applicants: 0,
-      status: formData.jobOpeningStatus,
-      isActive: true,
-      originalStatus: formData.jobOpeningStatus,
-      dateOpened: created.createdAt,
-      scoringCriteria: recruitmentCriteria,
-      jobDescription: formData.jobDescription,
-      requiredSkills: formData.requiredSkills,
-      industry: formData.industry,
-      salary: formData.salary,
-      remoteJob: formData.remoteJob,
-    };
-
-    setJobs([...jobs, newJob]);
-    setIsCreateDialogOpen(false);
-    setFormData({
-      postingTitle: "",
-      title: "Developer",
-      assignedRecruiter: "",
-      targetDate: "",
-      jobOpeningStatus: "In-progress",
-      industry: "Computer",
-      salary: "None",
-      departmentName: "",
-      hiringManager: "None",
-      numPositions: "1",
-      dateOpened: new Date().toISOString().split("T")[0],
-      jobType: "Full time",
-      workExperience: "None",
-      requiredSkills: "",
-      remoteJob: false,
-      city: "",
-      province: "",
-      country: "-None-",
-      postalCode: "",
-      jobDescription: "",
-    });
+    if (formData.targetDate) {
+      const today = new Date().toISOString().split("T")[0];
+      if (formData.targetDate < today) {
+        alert("Target date must be a future date");
+        return;
+      }
+    }
 
     try {
-      const token = localStorage.getItem("token");
-      const qRes = await fetch(`http://localhost:3001/api/jobs/${created.id}/questions`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (qRes.ok) {
-        const questions = await qRes.json();
-        if (questions.length > 0) {
-          setAiGeneratedQuestions(questions);
-          setSelectedQuestions(new Set(questions.map((_: any, i: number) => i)));
-          setPendingJobId(created.id);
-          setIsQuestionsDialogOpen(true);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to fetch AI questions:', err);
-    }
-    setRecruitmentCriteria(defaultCriteria);
+      const created = await api.jobs.create({
+        title: formData.postingTitle,
+        department: formData.departmentName,
+        location: formData.remoteJob ? "Remote" : `${formData.city}, ${formData.province}`,
+        type: formData.jobType === 'Full time' ? 'FULL_TIME' : formData.jobType.toUpperCase() as any,
+        shortDescription: formData.jobDescription || formData.postingTitle,
+        fullDescription: formData.jobDescription || formData.postingTitle,
+        requirements: {
+          skills: formData.requiredSkills ? formData.requiredSkills.split(',').map((s: string) => s.trim()) : [],
+          experience: formData.workExperience,
+          education: '',
+        },
+        ctcRange: formData.salary !== 'None' ? formData.salary : null,
+        isActive: true,
+        industry: formData.industry,
+        scoringCriteria: recruitmentCriteria,
+        createdById: '',
+      } as any);
 
-  } catch (err: any) {
-    console.error('Failed to save job:', err);
-    alert(err.message || 'Failed to save job. Please try again.');
-  } finally {
-    setIsCreating(false);
-  }
-};
+      const newJob = {
+        id: created.id,
+        postingTitle: created.title,
+        departmentName: created.department,
+        location: created.location,
+        jobType: formData.jobType,
+        numPositions: formData.numPositions,
+        applicants: 0,
+        status: formData.jobOpeningStatus,
+        isActive: true,
+        originalStatus: formData.jobOpeningStatus,
+        dateOpened: created.createdAt,
+        scoringCriteria: recruitmentCriteria,
+        jobDescription: formData.jobDescription,
+        requiredSkills: formData.requiredSkills,
+        industry: formData.industry,
+        salary: formData.salary,
+        remoteJob: formData.remoteJob,
+      };
+
+      setJobs([...jobs, newJob]);
+      setIsCreateDialogOpen(false);
+      setFormData({
+        postingTitle: "",
+        title: "Developer",
+        assignedRecruiter: "",
+        targetDate: "",
+        jobOpeningStatus: "In-progress",
+        industry: "Computer",
+        salary: "None",
+        departmentName: "",
+        hiringManager: "None",
+        numPositions: "1",
+        dateOpened: new Date().toISOString().split("T")[0],
+        jobType: "Full time",
+        workExperience: "None",
+        requiredSkills: "",
+        remoteJob: false,
+        city: "",
+        province: "",
+        country: "-None-",
+        postalCode: "",
+        jobDescription: "",
+      });
+
+      try {
+        const token = localStorage.getItem("token");
+        const qRes = await fetch(`http://localhost:3001/api/jobs/${created.id}/questions`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (qRes.ok) {
+          const questions = await qRes.json();
+          if (questions.length > 0) {
+            setAiGeneratedQuestions(questions);
+            setSelectedQuestions(new Set(questions.map((_: any, i: number) => i)));
+            setPendingJobId(created.id);
+            setIsQuestionsDialogOpen(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch AI questions:', err);
+      }
+      setRecruitmentCriteria(defaultCriteria);
+    
+    } catch (err: any) {
+      console.error('Failed to save job:', err);
+      alert(err.message || 'Failed to save job. Please try again.');
+    }
+  };
   //
 const handleDeleteClick = (id: any) => {
     setDeleteJobId(id);
@@ -328,56 +325,53 @@ const handleEditJob = async (job: any) => {
     setIsEditDialogOpen(true);
   };
 
-
 const handleUpdateJob = async () => {
-  if (isUpdating) return;
-  if (!editFormData.postingTitle || !editFormData.departmentName) {
-    alert("Please fill in required fields (Posting Title and Department Name)");
-    return;
-  }
-  setIsUpdating(true);
-  try {
-    const token = localStorage.getItem("token");
-
-    await api.jobs.update(editFormData.id, {
-      title: editFormData.postingTitle,
-      department: editFormData.departmentName,
-      location: editFormData.remoteJob ? "Remote" : `${editFormData.city || ''}, ${editFormData.province || ''}`,
-      type: editFormData.jobType === 'Full time' ? 'FULL_TIME' : (editFormData.jobType || 'FULL_TIME').toUpperCase(),
-      shortDescription: editFormData.jobDescription || editFormData.postingTitle,
-      fullDescription: editFormData.jobDescription || editFormData.postingTitle,
-      ctcRange: editFormData.salary !== 'None' ? editFormData.salary : null,
-      industry: editFormData.industry,
-      scoringCriteria: recruitmentCriteria,
-    } as any);
-
-    const selectedNewList = newlyGeneratedQuestions.filter((_, i) => selectedNewQuestions.has(i));
-    const allQuestions = [...editJobQuestions, ...selectedNewList];
-
-    if (allQuestions.length > 0) {
-      await fetch(`http://localhost:3001/api/jobs/${editFormData.id}/questions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ questions: allQuestions }),
-      });
+    if (!editFormData.postingTitle || !editFormData.departmentName) {
+      alert("Please fill in required fields (Posting Title and Department Name)");
+      return;
     }
 
-    const updatedJobs = jobs.map(job =>
-      job.id === editFormData.id ? { ...job, ...editFormData, scoringCriteria: recruitmentCriteria } : job
-    );
-    setJobs(updatedJobs);
-    setIsEditDialogOpen(false);
-    setNewlyGeneratedQuestions([]);
-    setSelectedNewQuestions(new Set());
-    alert("Job updated successfully!");
+    try {
+      const token = localStorage.getItem("token");
 
-  } catch (err: any) {
-    console.error('Failed to update job:', err);
-    alert(err.message || 'Failed to update job. Please try again.');
-  } finally {
-    setIsUpdating(false);
-  }
-};
+      // Save job details to backend
+      await api.jobs.update(editFormData.id, {
+        title: editFormData.postingTitle,
+        department: editFormData.departmentName,
+        location: editFormData.remoteJob ? "Remote" : `${editFormData.city || ''}, ${editFormData.province || ''}`,
+        type: editFormData.jobType === 'Full time' ? 'FULL_TIME' : (editFormData.jobType || 'FULL_TIME').toUpperCase(),
+        shortDescription: editFormData.jobDescription || editFormData.postingTitle,
+        fullDescription: editFormData.jobDescription || editFormData.postingTitle,
+        ctcRange: editFormData.salary !== 'None' ? editFormData.salary : null,
+        industry: editFormData.industry,
+        scoringCriteria: recruitmentCriteria,
+      } as any);
+
+      // Save questions — combine kept existing + selected new AI questions
+      const selectedNewList = newlyGeneratedQuestions.filter((_, i) => selectedNewQuestions.has(i));
+      const allQuestions = [...editJobQuestions, ...selectedNewList];
+
+      if (allQuestions.length > 0) {
+        await fetch(`http://localhost:3001/api/jobs/${editFormData.id}/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ questions: allQuestions }),
+        });
+      }
+
+      const updatedJobs = jobs.map(job =>
+        job.id === editFormData.id ? { ...job, ...editFormData, scoringCriteria: recruitmentCriteria } : job
+      );
+      setJobs(updatedJobs);
+      setIsEditDialogOpen(false);
+      setNewlyGeneratedQuestions([]);
+      setSelectedNewQuestions(new Set());
+      alert("Job updated successfully!");
+    } catch (err: any) {
+      console.error('Failed to update job:', err);
+      alert(err.message || 'Failed to update job. Please try again.');
+    }
+  };
 
   const filteredJobs = jobs.filter(job => {
     const matchesSearch = job.postingTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -683,15 +677,13 @@ const handleUpdateJob = async () => {
 
                   {/* Action Buttons */}
                   <div className="flex justify-end gap-3 pt-4 border-t">
-                    <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)} disabled={isCreating}>
-  Cancel
-</Button>
-<Button onClick={handleCreateJob} className="bg-blue-600 hover:bg-blue-700" disabled={isCreating}>
-  {isCreating ? "Saving..." : "Save and Publish"}
-</Button>
-<Button onClick={handleCreateJob} disabled={isCreating}>
-  {isCreating ? "Saving..." : "Save"}
-</Button>
+                    <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleCreateJob} className="bg-blue-600 hover:bg-blue-700">
+                      Save and Publish
+                    </Button>
+                    <Button onClick={handleCreateJob}>Save</Button>
                   </div>
                 </div>
               </DialogContent>
@@ -1362,9 +1354,9 @@ onClick={async () => {
               <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleUpdateJob} className="bg-teal-600 hover:bg-teal-700" disabled={isUpdating}>
-  {isUpdating ? "Updating..." : "Update Job"}
-</Button>
+              <Button onClick={handleUpdateJob} className="bg-teal-600 hover:bg-teal-700">
+                Update Job
+              </Button>
             </div>
           </div>
         </DialogContent>

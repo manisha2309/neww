@@ -1,3 +1,5 @@
+
+
 "use client";
 
 import { useState } from "react";
@@ -12,21 +14,36 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setLoading(true);
 
     if (!username || !password) {
       setError("Please enter your email and password");
-      setLoading(false);
       return;
     }
 
-    // ── Try Admin/Recruiter login first ──────────────────────────────
+    // Admin bypass (demo)
+    if (username === "admin" && password === "admin") {
+      localStorage.setItem("token", "admin-token-bypass");
+      localStorage.setItem("userType", "admin");
+      localStorage.setItem("userRole", "ADMIN");
+      localStorage.setItem("registeredName", "Admin");
+      router.push("/admin");
+      return;
+    }
+
+    // User bypass (demo)
+    if (username === "user" && password === "user") {
+      localStorage.setItem("userType", "applicant");
+      localStorage.setItem("userRole", "CANDIDATE");
+      router.push("/applicant");
+      return;
+    }
+
+    // Try admin/recruiter login first (User table)
     try {
       const adminRes = await fetch("http://localhost:3001/api/auth/login", {
         method: "POST",
@@ -36,20 +53,20 @@ export default function LoginPage() {
 
       if (adminRes.ok) {
         const data = await adminRes.json();
-        localStorage.setItem("token",          data.token);
-        localStorage.setItem("userRole",       data.user?.role || "ADMIN");
-        localStorage.setItem("userType",       data.user?.role === "RECRUITER" ? "recruiter" : "admin");
-        localStorage.setItem("userId",         data.user?.id || "");
+        localStorage.setItem("token", data.token);
+        // KEY FIX: save userRole so recruiter vs admin is known
+        localStorage.setItem("userRole", data.user?.role || "ADMIN");
+        localStorage.setItem("userType", data.user?.role === "RECRUITER" ? "recruiter" : "admin");
         localStorage.setItem("registeredName", data.user?.fullName || "");
-        localStorage.setItem("registeredEmail",data.user?.email || "");
+        localStorage.setItem("registeredEmail", data.user?.email || "");
         router.push("/admin");
         return;
       }
     } catch (err) {
-      // admin login failed, try applicant below
+      // admin login failed, try applicant
     }
 
-    // ── Try Applicant login ───────────────────────────────────────────
+    // Try applicant login (CandidateAccount table)
     try {
       const appRes = await fetch("http://localhost:3001/api/auth/applicant/login", {
         method: "POST",
@@ -59,23 +76,20 @@ export default function LoginPage() {
 
       if (appRes.ok) {
         const data = await appRes.json();
-        localStorage.setItem("token",          data.token);
-        localStorage.setItem("userType",       "applicant");
-        localStorage.setItem("userRole",       "CANDIDATE");
-        localStorage.setItem("userId",         data.user?.id || "");
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("userType", "applicant");
+        localStorage.setItem("userRole", "CANDIDATE");
         localStorage.setItem("registeredName", data.user?.fullName || "");
-        localStorage.setItem("registeredEmail",data.user?.email || "");
+        localStorage.setItem("registeredEmail", data.user?.email || "");
 
-        // Fetch phone from profile
-        try {
-          const meRes = await fetch("http://localhost:3001/api/auth/me", {
-            headers: { Authorization: `Bearer ${data.token}` },
-          });
-          if (meRes.ok) {
-            const me = await meRes.json();
-            localStorage.setItem("registeredPhone", me.phone || "");
-          }
-        } catch (_) {}
+        // Fetch full profile including phone
+        const meRes = await fetch("http://localhost:3001/api/auth/me", {
+          headers: { Authorization: `Bearer ${data.token}` },
+        });
+        if (meRes.ok) {
+          const me = await meRes.json();
+          localStorage.setItem("registeredPhone", me.phone || "");
+        }
 
         router.push("/applicant");
         return;
@@ -84,8 +98,6 @@ export default function LoginPage() {
       setError("Invalid email or password");
     } catch (err) {
       setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -101,19 +113,16 @@ export default function LoginPage() {
             <p className="text-gray-500 text-sm mt-2">Sign in to your account</p>
           </div>
         </CardHeader>
-
         <CardContent className="pb-8 px-8">
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="username" className="text-gray-700 font-medium">
-                Email Address
-              </Label>
+              <Label htmlFor="username" className="text-gray-700 font-medium">Email / Username</Label>
               <div className="relative">
                 <User className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                 <Input
                   id="username"
                   type="text"
-                  placeholder="Enter your email"
+                  placeholder="Enter email or username"
                   value={username}
                   onChange={(e) => { setUsername(e.target.value); setError(""); }}
                   className="pl-10 h-11 border-gray-300 focus:border-teal-500 focus:ring-teal-500"
@@ -123,9 +132,7 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-gray-700 font-medium">
-                Password
-              </Label>
+              <Label htmlFor="password" className="text-gray-700 font-medium">Password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                 <Input
@@ -148,10 +155,10 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              disabled={loading}
               className="w-full h-11 text-base bg-teal-600 hover:bg-teal-700 text-white"
+              size="lg"
             >
-              {loading ? "Signing in..." : "Sign In"}
+              Sign In
             </Button>
 
             <div className="text-center text-sm text-gray-500 mt-6 pt-6 border-t border-gray-200">
@@ -161,6 +168,9 @@ export default function LoginPage() {
                   Register here
                 </a>
               </p>
+              <p className="font-medium text-gray-600 mt-3 mb-2">Demo Credentials:</p>
+              <p className="mt-1">Admin: <span className="font-medium text-gray-700">admin / admin</span></p>
+              <p className="text-xs text-gray-400 mt-1">(Use email + password for registered accounts)</p>
             </div>
           </form>
         </CardContent>
